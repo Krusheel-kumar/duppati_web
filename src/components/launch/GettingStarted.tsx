@@ -35,13 +35,24 @@ export default function GettingStarted() {
         transition={{ duration: 2.4, ease: [0.16, 1, 0.3, 1] }}
         className="pointer-events-none absolute inset-0 z-0"
       >
+        {/* Mobile / Tablet Portrait Backdrop (< lg) */}
+        <Image
+          src="/assets/hero/launch-bg-mobile.jpg"
+          alt="DUPPATI sunlit artisan bedroom with handblock printed textiles"
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover object-center lg:hidden"
+        />
+
+        {/* Desktop Landscape Backdrop (lg+) */}
         <Image
           src="/assets/hero/launch-bg.jpg"
           alt="DUPPATI sunlit artisan bedroom with handblock printed textiles"
           fill
           priority
           sizes="100vw"
-          className="object-cover object-center"
+          className="object-cover object-center hidden lg:block"
         />
 
         {/* Soft Central Sunlit Readability Scrim (keeps left textiles & right lantern visible on desktop, crisp contrast on mobile) */}
@@ -49,7 +60,7 @@ export default function GettingStarted() {
           className="absolute inset-0 lg:hidden"
           style={{
             background:
-              "radial-gradient(ellipse at 50% 48%, rgba(252,248,242,0.92) 0%, rgba(247,241,232,0.82) 55%, rgba(41,37,31,0.32) 100%)",
+              "radial-gradient(ellipse 75% 58% at 50% 46%, rgba(253,249,243,0.88) 0%, rgba(249,242,232,0.62) 56%, rgba(247,241,232,0.10) 100%)",
           }}
         />
         <div
