@@ -67,30 +67,87 @@ export default function GettingStarted() {
       </motion.div>
 
       {/* ============================================================== */}
-      {/* 2. TOP-CENTER LOGO — NATURAL ON CANVAS (NO PILL BOX)           */}
+      {/* 2. TOP-CENTER LOGO — NATURAL AT VERY TOP WITH MINIMAL SPARKLE  */}
       {/* ============================================================== */}
       <motion.header
-        initial={{ opacity: 0, y: -12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.9, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-20 w-full pt-7 sm:pt-9 lg:pt-10 px-6 flex flex-col items-center"
+        initial={{ opacity: 0, y: -14, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 1.0, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+        className="relative z-20 w-full pt-3 sm:pt-5 lg:pt-6 px-6 flex flex-col items-center"
       >
-        <div className="relative w-52 h-18 sm:w-64 sm:h-22 lg:w-72 lg:h-24">
+        <div className="relative w-60 h-20 sm:w-72 sm:h-24 lg:w-80 lg:h-28">
+          {/* Subtle Warm Ambient Glow Behind Logo */}
+          <motion.div
+            aria-hidden="true"
+            animate={{ opacity: [0.25, 0.48, 0.25], scale: [0.96, 1.04, 0.96] }}
+            transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
+            className="pointer-events-none absolute inset-2 rounded-full bg-[#E8D3B4]/45 blur-xl"
+          />
+
           <Image
             src="/assets/duppatilogo.png"
             alt="DUPPATI Cozy Home"
             fill
             priority
-            sizes="(max-width: 640px) 208px, (max-width: 1024px) 256px, 288px"
-            className="object-contain drop-shadow-[0_4px_16px_rgba(255,255,255,0.55)]"
+            sizes="(max-width: 640px) 240px, (max-width: 1024px) 288px, 320px"
+            className="relative z-10 object-contain drop-shadow-[0_4px_18px_rgba(255,255,255,0.6)]"
+          />
+
+          {/* Delicate Gold Sheen Sweep Across Logo */}
+          <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
+            <motion.div
+              aria-hidden="true"
+              animate={{ x: ["-130%", "230%"] }}
+              transition={{
+                duration: 2.8,
+                repeat: Infinity,
+                repeatDelay: 3.5,
+                ease: "easeInOut",
+              }}
+              className="w-1/3 h-full bg-gradient-to-r from-transparent via-white/35 to-transparent -skew-x-12"
+            />
+          </div>
+
+          {/* Minimal Sparkle Glints (3 tiny, understated accents) */}
+          <motion.span
+            aria-hidden="true"
+            animate={{ opacity: [0.15, 0.95, 0.15], scale: [0.7, 1.15, 0.7] }}
+            transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut" }}
+            className="pointer-events-none absolute -top-0.5 right-6 sm:right-8 z-20 text-[#C28A42] text-[10px] leading-none select-none"
+          >
+            ✦
+          </motion.span>
+          <motion.span
+            aria-hidden="true"
+            animate={{ opacity: [0.1, 0.85, 0.1], scale: [0.65, 1.1, 0.65] }}
+            transition={{
+              duration: 3.4,
+              delay: 1.1,
+              repeat: Infinity,
+              ease: "easeInOut",
+            }}
+            className="pointer-events-none absolute bottom-2 left-5 sm:left-7 z-20 text-[#C28A42] text-[8px] leading-none select-none"
+          >
+            ✦
+          </motion.span>
+          <motion.span
+            aria-hidden="true"
+            animate={{ opacity: [0.1, 0.75, 0.1], scale: [0.7, 1.05, 0.7] }}
+            transition={{
+              duration: 3.8,
+              delay: 2.0,
+              repeat: Infinity,
+              ease: "easeInOut",
+            }}
+            className="pointer-events-none absolute top-3 left-10 sm:left-12 z-20 w-1 h-1 rounded-full bg-[#C28A42]"
           />
         </div>
       </motion.header>
 
       {/* ============================================================== */}
-      {/* 3. CENTER EDITORIAL STAGE (TYPOGRAPHY-LED QUIET LUXURY)        */}
+      {/* 3. CENTER EDITORIAL STAGE (CLEAR BREATHING SPACE BELOW LOGO)   */}
       {/* ============================================================== */}
-      <main className="relative z-20 flex-1 flex items-center justify-center px-6 sm:px-8 py-6">
+      <main className="relative z-20 flex-1 flex items-center justify-center px-6 sm:px-8 pt-10 pb-8 sm:pt-12 sm:pb-10">
         <div className="w-full max-w-lg mx-auto text-center flex flex-col items-center">
           {/* Quiet Heritage Eyebrow */}
           <motion.div
