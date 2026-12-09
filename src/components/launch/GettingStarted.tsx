@@ -75,14 +75,14 @@ export default function GettingStarted() {
         transition={{ duration: 0.9, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
         className="relative z-20 w-full pt-7 sm:pt-9 lg:pt-10 px-6 flex flex-col items-center"
       >
-        <div className="relative w-36 h-12 sm:w-44 sm:h-14">
+        <div className="relative w-52 h-18 sm:w-64 sm:h-22 lg:w-72 lg:h-24">
           <Image
             src="/assets/duppatilogo.png"
             alt="DUPPATI Cozy Home"
             fill
             priority
-            sizes="(max-width: 640px) 144px, 176px"
-            className="object-contain drop-shadow-[0_2px_10px_rgba(255,255,255,0.45)]"
+            sizes="(max-width: 640px) 208px, (max-width: 1024px) 256px, 288px"
+            className="object-contain drop-shadow-[0_4px_16px_rgba(255,255,255,0.55)]"
           />
         </div>
       </motion.header>
@@ -179,38 +179,18 @@ export default function GettingStarted() {
       </main>
 
       {/* ============================================================== */}
-      {/* 4. NATURAL EDITORIAL FOOTER WITH LOGO & PROVENANCE TEXT        */}
+      {/* 4. MINIMAL COPYRIGHT FOOTER                                    */}
       {/* ============================================================== */}
       <motion.footer
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.9, delay: 0.8 }}
-        className="relative z-20 w-full px-6 sm:px-10 lg:px-14 pb-5 pt-4"
+        className="relative z-20 w-full px-6 pb-6 pt-4"
       >
-        <div className="max-w-6xl mx-auto border-t border-[#231E19]/12 pt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          {/* Left: Compact Brand Logo + Short Editorial Line */}
-          <div className="flex items-center gap-3">
-            <div className="relative w-20 h-7 shrink-0">
-              <Image
-                src="/assets/duppati_logo_clean.png"
-                alt="DUPPATI"
-                fill
-                sizes="80px"
-                className="object-contain object-left"
-              />
-            </div>
-            <span className="hidden sm:inline-block h-3.5 w-[1px] bg-[#231E19]/20" />
-            <p className="text-[11px] text-[#4A4037] tracking-wide font-light">
-              Crafted for thoughtful homes
-            </p>
-          </div>
-
-          {/* Right: Studio Provenance & Copyright */}
-          <div className="flex items-center gap-2.5 text-[10px] sm:text-[11px] uppercase tracking-[0.18em] text-[#5C5248]">
-            <span>Sanganer, Jaipur</span>
-            <span className="text-[#C28A42]">•</span>
-            <span>© 2026 DUPPATI</span>
-          </div>
+        <div className="max-w-5xl mx-auto border-t border-[#231E19]/12 pt-4 flex items-center justify-center">
+          <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-[#4A4037] text-center">
+            © 2026 DUPPATI Cozy Home. All rights reserved.
+          </p>
         </div>
       </motion.footer>
     </div>
