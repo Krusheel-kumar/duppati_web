@@ -3,15 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "motion/react";
-import { ArrowRight, Check, Sparkles } from "lucide-react";
-
-const FLOATING_MOTES = [
-  { id: 1, left: "28%", top: "24%", size: 4, duration: 7, delay: 0 },
-  { id: 2, left: "66%", top: "20%", size: 5, duration: 9, delay: 1.2 },
-  { id: 3, left: "42%", top: "68%", size: 3, duration: 8, delay: 0.6 },
-  { id: 4, left: "58%", top: "54%", size: 4, duration: 10, delay: 2.0 },
-  { id: 5, left: "35%", top: "42%", size: 3, duration: 7.5, delay: 1.5 },
-];
+import { ArrowRight, Check } from "lucide-react";
 
 export default function GettingStarted() {
   const [email, setEmail] = useState("");
@@ -25,14 +17,14 @@ export default function GettingStarted() {
   };
 
   return (
-    <div className="relative min-h-[100dvh] w-full overflow-hidden flex flex-col justify-between bg-[#F7F1E8] text-[#29251F] selection:bg-[#541827] selection:text-white">
+    <div className="relative min-h-[100dvh] w-full overflow-hidden flex flex-col justify-between bg-[#F3E6D6] text-[#231E19] selection:bg-[#541827] selection:text-white">
       {/* ============================================================== */}
-      {/* 1. FULL-BLEED ATMOSPHERIC BACKDROP WITH MOTION PARALLAX        */}
+      {/* 1. NATURAL PHOTOGRAPHIC BACKDROP (DESKTOP & MOBILE)            */}
       {/* ============================================================== */}
       <motion.div
-        initial={{ scale: 1.07, opacity: 0.85 }}
+        initial={{ scale: 1.04, opacity: 0.92 }}
         animate={{ scale: 1, opacity: 1 }}
-        transition={{ duration: 2.4, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 2.2, ease: [0.16, 1, 0.3, 1] }}
         className="pointer-events-none absolute inset-0 z-0"
       >
         {/* Mobile / Tablet Portrait Backdrop (< lg) */}
@@ -55,98 +47,71 @@ export default function GettingStarted() {
           className="object-cover object-center hidden lg:block"
         />
 
-        {/* Soft Central Sunlit Readability Scrim (keeps left textiles & right lantern visible on desktop, crisp contrast on mobile) */}
+        {/* Whisper-light central warm veil so plaster texture & shadows stay rich */}
         <div
-          className="absolute inset-0 lg:hidden"
+          className="absolute inset-0"
           style={{
             background:
-              "radial-gradient(ellipse 75% 58% at 50% 46%, rgba(253,249,243,0.88) 0%, rgba(249,242,232,0.62) 56%, rgba(247,241,232,0.10) 100%)",
+              "radial-gradient(ellipse 68% 54% at 50% 45%, rgba(251,241,228,0.42) 0%, rgba(251,241,228,0.12) 60%, transparent 100%)",
           }}
         />
+
+        {/* Subtle warm bottom fade for natural footer legibility */}
         <div
-          className="hidden lg:block absolute inset-0"
+          className="absolute inset-x-0 bottom-0 h-36 sm:h-32"
           style={{
             background:
-              "radial-gradient(ellipse 46% 68% at 50% 48%, rgba(253,249,243,0.88) 0%, rgba(249,242,232,0.58) 58%, rgba(247,241,232,0.06) 100%)",
+              "linear-gradient(to top, rgba(246,236,223,0.92) 0%, rgba(246,236,223,0.65) 55%, transparent 100%)",
           }}
         />
       </motion.div>
 
       {/* ============================================================== */}
-      {/* 2. SUBTLE FLOATING GOLDEN SUN-MOTES (REACT MOTION)             */}
-      {/* ============================================================== */}
-      <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
-        {FLOATING_MOTES.map((mote) => (
-          <motion.span
-            key={mote.id}
-            style={{
-              left: mote.left,
-              top: mote.top,
-              width: mote.size,
-              height: mote.size,
-            }}
-            animate={{
-              y: [0, -18, 0],
-              x: [0, 8, -4, 0],
-              opacity: [0.15, 0.65, 0.15],
-            }}
-            transition={{
-              duration: mote.duration,
-              delay: mote.delay,
-              repeat: Infinity,
-              ease: "easeInOut",
-            }}
-            className="absolute rounded-full bg-[#C28A42] blur-[0.5px]"
-          />
-        ))}
-      </div>
-
-      {/* ============================================================== */}
-      {/* 3. TOP-CENTER BRAND LOGO & IDENTITY                            */}
+      {/* 2. TOP-CENTER LOGO — NATURAL ON CANVAS (NO PILL BOX)           */}
       {/* ============================================================== */}
       <motion.header
-        initial={{ opacity: 0, y: -18 }}
+        initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.9, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-20 w-full pt-6 sm:pt-8 lg:pt-10 px-4 flex flex-col items-center"
+        transition={{ duration: 0.9, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+        className="relative z-20 w-full pt-7 sm:pt-9 lg:pt-10 px-6 flex flex-col items-center"
       >
-        <div className="relative px-6 py-2.5 sm:px-8 sm:py-3 rounded-full bg-[#FCFAF7]/85 backdrop-blur-md border border-[#E5DDD0]/90 shadow-[0_10px_30px_-10px_rgba(41,37,31,0.14)] flex flex-col items-center">
-          <div className="relative w-36 h-12 sm:w-44 sm:h-14">
-            <Image
-              src="/assets/duppatilogo.png"
-              alt="DUPPATI Cozy Home"
-              fill
-              priority
-              sizes="(max-width: 640px) 144px, 176px"
-              className="object-contain"
-            />
-          </div>
+        <div className="relative w-36 h-12 sm:w-44 sm:h-14">
+          <Image
+            src="/assets/duppatilogo.png"
+            alt="DUPPATI Cozy Home"
+            fill
+            priority
+            sizes="(max-width: 640px) 144px, 176px"
+            className="object-contain drop-shadow-[0_2px_10px_rgba(255,255,255,0.45)]"
+          />
         </div>
       </motion.header>
 
       {/* ============================================================== */}
-      {/* 4. CENTER STAGE: HEADLINE + GRAPHICAL "LAUNCHING SOON" BANNER  */}
+      {/* 3. CENTER EDITORIAL STAGE (TYPOGRAPHY-LED QUIET LUXURY)        */}
       {/* ============================================================== */}
-      <main className="relative z-20 flex-1 flex items-center justify-center px-5 sm:px-8 py-6">
-        <div className="w-full max-w-xl mx-auto text-center flex flex-col items-center">
-          {/* Animated Gold Hairline Ornament */}
+      <main className="relative z-20 flex-1 flex items-center justify-center px-6 sm:px-8 py-6">
+        <div className="w-full max-w-lg mx-auto text-center flex flex-col items-center">
+          {/* Quiet Heritage Eyebrow */}
           <motion.div
-            initial={{ opacity: 0, scaleX: 0 }}
-            animate={{ opacity: 1, scaleX: 1 }}
-            transition={{ duration: 0.85, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
             className="flex items-center justify-center gap-3 mb-4 sm:mb-5"
           >
-            <span className="h-[1px] w-10 sm:w-14 bg-gradient-to-r from-transparent to-[#C28A42]" />
-            <Sparkles className="w-3.5 h-3.5 text-[#C28A42]" />
-            <span className="h-[1px] w-10 sm:w-14 bg-gradient-to-l from-transparent to-[#C28A42]" />
+            <span className="h-[1px] w-7 sm:w-10 bg-[#541827]/35" />
+            <span className="text-[10px] sm:text-[11px] uppercase tracking-[0.28em] text-[#541827] font-medium">
+              Launching Soon
+            </span>
+            <span className="h-[1px] w-7 sm:w-10 bg-[#541827]/35" />
           </motion.div>
 
-          {/* Main Editorial Headline */}
+          {/* Editorial Serif Headline */}
           <motion.h1
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.9, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            className="font-serif text-4xl sm:text-5xl lg:text-[56px] font-normal text-[#29251F] leading-[1.1] tracking-tight drop-shadow-[0_1px_12px_rgba(255,255,255,0.65)]"
+            transition={{ duration: 0.9, delay: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            className="font-serif text-[38px] sm:text-5xl lg:text-[56px] font-normal text-[#231E19] leading-[1.08] tracking-[-0.01em]"
           >
             Something beautiful{" "}
             <span className="italic text-[#541827] block mt-1">
@@ -154,73 +119,41 @@ export default function GettingStarted() {
             </span>
           </motion.h1>
 
-          {/* Warm Subtitle */}
+          {/* Concise Brand Narrative */}
           <motion.p
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.85, delay: 0.55, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-4 sm:mt-5 text-sm sm:text-base text-[#4A433B] font-normal leading-relaxed max-w-md mx-auto"
+            transition={{ duration: 0.85, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-4 sm:mt-5 text-[13px] sm:text-[15px] text-[#4A4037] font-normal leading-relaxed max-w-md mx-auto"
           >
             Handcrafted Indian home textiles — pure organic cotton, timeless
             block prints, and everyday comfort, woven for your home.
           </motion.p>
 
-          {/* Graphical "Launching Soon" Banner */}
+          {/* Minimalist Architectural Underline Email Capture (Tekla / Good Earth style) */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 14 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.85, delay: 0.7, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-6 sm:mt-7"
-          >
-            <div className="relative inline-flex items-center gap-3 px-6 sm:px-8 py-3 rounded-full bg-gradient-to-r from-[#541827] via-[#681E30] to-[#541827] text-white border border-[#C28A42]/60 shadow-[0_14px_34px_-10px_rgba(84,24,39,0.5)] overflow-hidden">
-              {/* Sweeping Gold Light Sheen */}
-              <motion.div
-                aria-hidden="true"
-                animate={{ x: ["-140%", "220%"] }}
-                transition={{
-                  duration: 3.2,
-                  repeat: Infinity,
-                  repeatDelay: 2.2,
-                  ease: "easeInOut",
-                }}
-                className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-[#E8D3B4]/30 to-transparent -skew-x-12"
-              />
-
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E8D3B4] opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#C28A42]" />
-              </span>
-
-              <span className="relative text-xs sm:text-[13px] font-semibold uppercase tracking-[0.28em] text-[#FCFAF7]">
-                Launching Soon
-              </span>
-            </div>
-          </motion.div>
-
-          {/* Frosted Notify Me Bar */}
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.85, delay: 0.85, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-6 sm:mt-7 w-full max-w-md"
+            transition={{ duration: 0.85, delay: 0.65, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-8 sm:mt-9 w-full max-w-sm"
           >
             <AnimatePresence mode="wait">
               {submitted ? (
                 <motion.div
                   key="submitted"
-                  initial={{ opacity: 0, scale: 0.96 }}
-                  animate={{ opacity: 1, scale: 1 }}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
-                  className="flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-full bg-[#FCFAF7]/95 backdrop-blur-md border border-[#C28A42]/50 text-[#541827] text-xs sm:text-sm font-medium shadow-md"
+                  className="inline-flex items-center justify-center gap-2 py-2.5 border-b border-[#541827]/40 text-[#541827] text-xs sm:text-sm font-medium"
                 >
                   <Check className="w-4 h-4 text-[#C28A42] shrink-0" />
-                  <span>You&apos;re on the list — we&apos;ll notify you at launch.</span>
+                  <span>Thank you — we will write to you at launch.</span>
                 </motion.div>
               ) : (
                 <motion.form
                   key="form"
                   onSubmit={handleSubmit}
-                  className="flex flex-col sm:flex-row gap-2 p-1.5 rounded-2xl sm:rounded-full bg-[#FCFAF7]/92 backdrop-blur-md border border-[#E5DDD0] shadow-[0_12px_32px_-12px_rgba(41,37,31,0.18)]"
+                  className="flex items-center border-b border-[#231E19]/35 focus-within:border-[#541827] transition-colors pb-1.5"
                 >
                   <input
                     type="email"
@@ -229,14 +162,14 @@ export default function GettingStarted() {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter your email for early access"
                     aria-label="Email address for early access"
-                    className="flex-1 px-4 py-2.5 bg-transparent text-[#29251F] placeholder:text-[#7A7065] text-xs sm:text-sm focus:outline-none text-center sm:text-left"
+                    className="flex-1 bg-transparent py-2 text-[#231E19] placeholder:text-[#6B5F53] text-xs sm:text-sm focus:outline-none"
                   />
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-xl sm:rounded-full bg-[#29251F] hover:bg-[#541827] text-white text-[11px] uppercase tracking-[0.2em] font-semibold transition-colors flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+                    className="pl-3 py-2 text-[11px] uppercase tracking-[0.22em] font-semibold text-[#541827] hover:text-[#231E19] transition-colors inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
                   >
                     <span>Notify Me</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#C28A42]" />
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </motion.form>
               )}
@@ -246,18 +179,38 @@ export default function GettingStarted() {
       </main>
 
       {/* ============================================================== */}
-      {/* 5. MINIMAL BOTTOM STRIP                                        */}
+      {/* 4. NATURAL EDITORIAL FOOTER WITH LOGO & PROVENANCE TEXT        */}
       {/* ============================================================== */}
       <motion.footer
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.8, delay: 1.0 }}
-        className="relative z-20 w-full pb-5 pt-3 px-5"
+        transition={{ duration: 0.9, delay: 0.8 }}
+        className="relative z-20 w-full px-6 sm:px-10 lg:px-14 pb-5 pt-4"
       >
-        <div className="max-w-fit mx-auto px-5 py-2 rounded-full bg-[#FCFAF7]/80 backdrop-blur-md border border-[#E5DDD0]/80 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] sm:text-[11px] uppercase tracking-[0.18em] text-[#5E564E] shadow-xs">
-          <span>© 2026 DUPPATI Cozy Home</span>
-          <span className="text-[#C28A42]">•</span>
-          <span>Sanganer, Jaipur</span>
+        <div className="max-w-6xl mx-auto border-t border-[#231E19]/12 pt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+          {/* Left: Compact Brand Logo + Short Editorial Line */}
+          <div className="flex items-center gap-3">
+            <div className="relative w-20 h-7 shrink-0">
+              <Image
+                src="/assets/duppati_logo_clean.png"
+                alt="DUPPATI"
+                fill
+                sizes="80px"
+                className="object-contain object-left"
+              />
+            </div>
+            <span className="hidden sm:inline-block h-3.5 w-[1px] bg-[#231E19]/20" />
+            <p className="text-[11px] text-[#4A4037] tracking-wide font-light">
+              Crafted for thoughtful homes
+            </p>
+          </div>
+
+          {/* Right: Studio Provenance & Copyright */}
+          <div className="flex items-center gap-2.5 text-[10px] sm:text-[11px] uppercase tracking-[0.18em] text-[#5C5248]">
+            <span>Sanganer, Jaipur</span>
+            <span className="text-[#C28A42]">•</span>
+            <span>© 2026 DUPPATI</span>
+          </div>
         </div>
       </motion.footer>
     </div>

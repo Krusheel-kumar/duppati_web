@@ -4,7 +4,7 @@ import SmoothScroll from "@/components/SmoothScroll";
 import { CartProvider } from "@/context/CartContext";
 
 export const metadata: Metadata = {
-  title: "DUPPAT Cozy Homezzz — Handcrafted Indian Home Textiles",
+  title: "DUPPATI Cozy Home — Handcrafted Indian Home Textiles",
   description:
     "Timeless prints, beautiful fabrics and everyday comfort, thoughtfully curated for your home. Pure organic cotton bed covers, blankets, curtains, and rugs.",
 };
