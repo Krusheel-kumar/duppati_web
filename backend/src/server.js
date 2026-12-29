@@ -1,0 +1,297 @@
+import "dotenv/config";
+import fs from "fs";
+import path from "path";
+import crypto from "crypto";
+import express from "express";
+import cors from "cors";
+import cookieParser from "cookie-parser";
+import multer from "multer";
+import {
+  UPLOADS_DIR,
+  listProducts,
+  getProductById,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+  registerCustomer,
+  loginCustomer,
+  getCustomerById,
+  updateCustomerAddress,
+  listOrders,
+  createOrder,
+  updateOrderStatus,
+} from "./store.js";
+
+const app = express();
+const PORT = Number(process.env.PORT || 4000);
+const IS_PROD = process.env.NODE_ENV === "production";
+
+const SESSION_COOKIE = "duppati_session";
+const ADMIN_COOKIE = "duppati_admin_session";
+const SESSION_SECRET = process.env.SESSION_SECRET || "duppati-local-dev-secret-key";
+const ADMIN_SECRET = process.env.ADMIN_SESSION_SECRET || "duppati-admin-local-secret";
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@duppati.com";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "Duppati@2026";
+
+const ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || "http://localhost:3000,https://www.duppati.in")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin(origin, cb) {
+      if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
+      return cb(new Error("CORS blocked"));
+    },
+    credentials: true,
+  })
+);
+app.use(express.json({ limit: "2mb" }));
+app.use(cookieParser());
+
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+app.use("/uploads", express.static(UPLOADS_DIR));
+
+// ---------- Token Helpers ----------
+function signToken(payload, secret) {
+  const sig = crypto.createHmac("sha256", secret).update(payload).digest("hex");
+  return `${payload}.${sig}`;
+}
+
+function verifyToken(token, secret) {
+  if (!token || typeof token !== "string") return null;
+  const idx = token.lastIndexOf(".");
+  if (idx === -1) return null;
+  const payload = token.slice(0, idx);
+  const sig = token.slice(idx + 1);
+  const expected = crypto.createHmac("sha256", secret).update(payload).digest("hex");
+  if (sig.length !== expected.length) return null;
+  return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected)) ? payload : null;
+}
+
+function cookieOptions(maxAgeMs) {
+  return {
+    httpOnly: true,
+    sameSite: IS_PROD ? "none" : "lax",
+    secure: IS_PROD,
+    path: "/",
+    maxAge: maxAgeMs,
+  };
+}
+
+function getBearer(req) {
+  const auth = req.headers.authorization || "";
+  return auth.startsWith("Bearer ") ? auth.slice(7).trim() : null;
+}
+
+async function getSessionCustomer(req) {
+  const token = req.cookies?.[SESSION_COOKIE] || getBearer(req);
+  const customerId = verifyToken(token, SESSION_SECRET);
+  if (!customerId) return null;
+  return getCustomerById(customerId);
+}
+
+function isAdmin(req) {
+  const token = req.cookies?.[ADMIN_COOKIE] || getBearer(req);
+  const payload = verifyToken(token, ADMIN_SECRET);
+  return Boolean(payload && payload.startsWith("admin:"));
+}
+
+function requireAdmin(req, res, next) {
+  if (!isAdmin(req)) return res.status(401).json({ error: "Unauthorized" });
+  return next();
+}
+
+// ---------- Health ----------
+app.get("/health", (_req, res) => {
+  res.json({ ok: true, service: "duppati-backend" });
+});
+
+// ---------- Public Products ----------
+app.get("/api/products", async (req, res) => {
+  const includeInactive = req.query.includeInactive === "true";
+  const products = await listProducts(includeInactive);
+  res.json({ products });
+});
+
+app.get("/api/products/:id", async (req, res) => {
+  const product = await getProductById(req.params.id);
+  if (!product) return res.status(404).json({ error: "Not found" });
+  return res.json({ product });
+});
+
+// ---------- Customer Auth ----------
+app.post("/api/auth/register", async (req, res) => {
+  const { name, email, phone, password } = req.body || {};
+  if (!name || !email || !phone || !password) {
+    return res.status(400).json({ error: "Name, email, phone, and password are required." });
+  }
+  const { customer, error } = await registerCustomer({ name, email, phone, password });
+  if (error || !customer) return res.status(400).json({ error: error || "Registration failed" });
+
+  const token = signToken(customer.id, SESSION_SECRET);
+  res.cookie(SESSION_COOKIE, token, cookieOptions(1000 * 60 * 60 * 24 * 30));
+  return res.status(201).json({ customer, token });
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  const { identifier, password } = req.body || {};
+  if (!identifier || !password) {
+    return res.status(400).json({ error: "Email/phone and password are required." });
+  }
+  const { customer, error } = await loginCustomer({ identifier, password });
+  if (error || !customer) return res.status(401).json({ error: error || "Login failed" });
+
+  const token = signToken(customer.id, SESSION_SECRET);
+  res.cookie(SESSION_COOKIE, token, cookieOptions(1000 * 60 * 60 * 24 * 30));
+  return res.json({ customer, token });
+});
+
+app.get("/api/auth/me", async (req, res) => {
+  const customer = await getSessionCustomer(req);
+  res.json({ customer });
+});
+
+app.delete("/api/auth/me", (_req, res) => {
+  res.clearCookie(SESSION_COOKIE, { path: "/" });
+  res.json({ ok: true });
+});
+
+// ---------- Customer Orders ----------
+app.get("/api/orders", async (req, res) => {
+  const sessionCustomer = await getSessionCustomer(req);
+  if (!sessionCustomer) return res.json({ orders: [] });
+
+  const all = await listOrders();
+  const orders = all.filter(
+    (o) =>
+      o.customerId === sessionCustomer.id ||
+      o.customer?.phone === sessionCustomer.phone ||
+      o.customer?.email?.toLowerCase() === sessionCustomer.email.toLowerCase()
+  );
+  return res.json({ orders });
+});
+
+app.post("/api/orders", async (req, res) => {
+  const sessionCustomer = await getSessionCustomer(req);
+  if (!sessionCustomer) {
+    return res.status(401).json({ error: "Please sign in or create an account to place an order." });
+  }
+
+  const body = req.body || {};
+  if (!Array.isArray(body.items) || body.items.length === 0) {
+    return res.status(400).json({ error: "Order items are required" });
+  }
+  if (!body.customer?.name || !body.customer?.phone || !body.customer?.pincode) {
+    return res.status(400).json({ error: "Customer name, phone, and pincode are required" });
+  }
+
+  const order = await createOrder({ ...body, customerId: sessionCustomer.id });
+  await updateCustomerAddress(sessionCustomer.id, {
+    address: body.customer.address || "",
+    city: body.customer.city || "",
+    state: body.customer.state || "",
+    pincode: body.customer.pincode || "",
+  });
+  return res.status(201).json({ order });
+});
+
+// ---------- Admin Auth ----------
+app.get("/api/admin/auth", (req, res) => {
+  res.json({ authenticated: isAdmin(req) });
+});
+
+app.post("/api/admin/auth", (req, res) => {
+  const { email, password } = req.body || {};
+  if (!email || !password) {
+    return res.status(400).json({ error: "Email and password are required." });
+  }
+  const ok =
+    String(email).trim().toLowerCase() === ADMIN_EMAIL.toLowerCase() &&
+    password === ADMIN_PASSWORD;
+  if (!ok) return res.status(401).json({ error: "Invalid admin email or password." });
+
+  const token = signToken(`admin:${ADMIN_EMAIL}`, ADMIN_SECRET);
+  res.cookie(ADMIN_COOKIE, token, cookieOptions(1000 * 60 * 60 * 24 * 7));
+  return res.json({ ok: true, token });
+});
+
+app.delete("/api/admin/auth", (_req, res) => {
+  res.clearCookie(ADMIN_COOKIE, { path: "/" });
+  res.json({ ok: true });
+});
+
+// ---------- Admin Products CRUD ----------
+app.get("/api/admin/products", requireAdmin, async (_req, res) => {
+  const products = await listProducts(true);
+  res.json({ products });
+});
+
+app.post("/api/admin/products", requireAdmin, async (req, res) => {
+  const body = req.body || {};
+  if (!body.name || !body.storeCategory || body.price === undefined) {
+    return res.status(400).json({ error: "name, storeCategory, and price are required" });
+  }
+  const product = await createProduct(body);
+  return res.status(201).json({ product });
+});
+
+app.patch("/api/admin/products/:id", requireAdmin, async (req, res) => {
+  const product = await updateProduct(req.params.id, req.body || {});
+  if (!product) return res.status(404).json({ error: "Product not found" });
+  return res.json({ product });
+});
+
+app.delete("/api/admin/products/:id", requireAdmin, async (req, res) => {
+  const deleted = await deleteProduct(req.params.id);
+  if (!deleted) return res.status(404).json({ error: "Product not found" });
+  return res.json({ ok: true });
+});
+
+// ---------- Admin Image Upload ----------
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname) || ".png";
+      const base = path
+        .basename(file.originalname, ext)
+        .toLowerCase()
+        .replace(/[^a-z0-9-_]+/g, "-")
+        .slice(0, 40);
+      cb(null, `${Date.now()}-${base || "product"}${ext}`);
+    },
+  }),
+  limits: { fileSize: 8 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ok = ["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.mimetype);
+    cb(ok ? null : new Error("Only JPG, PNG, WebP, or AVIF images allowed"), ok);
+  },
+});
+
+app.post("/api/admin/upload", requireAdmin, upload.single("file"), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: "No image file provided" });
+  const baseUrl = `${req.protocol}://${req.get("host")}`;
+  return res.status(201).json({ url: `${baseUrl}/uploads/${req.file.filename}` });
+});
+
+// ---------- Admin Orders ----------
+app.get("/api/admin/orders", requireAdmin, async (_req, res) => {
+  const orders = await listOrders();
+  res.json({ orders });
+});
+
+app.patch("/api/admin/orders/:id", requireAdmin, async (req, res) => {
+  const valid = new Set(["NEW", "ACCEPTED", "PACKED", "SHIPPED", "DELIVERED", "CANCELLED"]);
+  if (!req.body?.status || !valid.has(req.body.status)) {
+    return res.status(400).json({ error: "Invalid order status" });
+  }
+  const order = await updateOrderStatus(req.params.id, req.body);
+  if (!order) return res.status(404).json({ error: "Order not found" });
+  return res.json({ order });
+});
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`DUPPATI backend listening on port ${PORT}`);
+});

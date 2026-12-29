@@ -43,3 +43,6 @@ next-env.d.ts
 # local json db & uploads
 /data/
 /public/uploads/
+/backend/node_modules/
+/backend/data/
+/backend/.env
