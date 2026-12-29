@@ -8,6 +8,11 @@ export const metadata: Metadata = {
   title: "DUPPATI Cozy Home — Handcrafted Indian Home Textiles",
   description:
     "Timeless prints, beautiful fabrics and everyday comfort, thoughtfully curated for your home. Pure organic cotton bed covers, blankets, curtains, and rugs.",
+  icons: {
+    icon: "/assets/duppati_fevicon.jpg",
+    shortcut: "/assets/duppati_fevicon.jpg",
+    apple: "/assets/duppati_fevicon.jpg",
+  },
 };
 
 export const viewport: Viewport = {
