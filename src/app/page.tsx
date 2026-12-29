@@ -1,14 +1,5 @@
-"use client";
-
-import React from "react";
-import SplashScreen from "@/components/common/SplashScreen";
-import GettingStarted from "@/components/launch/GettingStarted";
+import { redirect } from "next/navigation";
 
 export default function Home() {
-  return (
-    <>
-      <SplashScreen durationMs={3000} />
-      <GettingStarted />
-    </>
-  );
+  redirect("/store");
 }
