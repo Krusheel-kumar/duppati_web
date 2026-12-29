@@ -20,6 +20,7 @@ import StoreBottomNav from "@/components/store/StoreBottomNav";
 import AccountDrawer from "@/components/store/AccountDrawer";
 import QuickBuySheet from "@/components/store/QuickBuySheet";
 import StoreFooter from "@/components/store/StoreFooter";
+import PreviewNoticeBar from "@/components/store/PreviewNoticeBar";
 import MobileSearchModal from "@/components/navigation/MobileSearchModal";
 import CartDrawer from "@/components/cart/CartDrawer";
 import RazorpayModal from "@/components/checkout/RazorpayModal";
@@ -96,6 +97,7 @@ function CategoryCollectionContent() {
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden flex flex-col bg-[#F7F1E8] text-[#29251F] pb-20 lg:pb-0 selection:bg-[#541827] selection:text-white">
+      <PreviewNoticeBar />
       <StoreNavbar
         onSelectCategory={(id) => router.push(`/store/collections/${id}`)}
         onOpenAccount={() => setIsAccountOpen(true)}
