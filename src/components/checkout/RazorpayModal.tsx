@@ -16,8 +16,15 @@ import {
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
+import { apiFetch } from "@/lib/api";
 import CustomerAuthForm from "@/components/auth/CustomerAuthForm";
 import confetti from "canvas-confetti";
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
+  }
+}
 
 export default function RazorpayModal() {
   const {
@@ -70,40 +77,24 @@ export default function RazorpayModal() {
     setIsProcessing(true);
     setCheckoutError(null);
 
-    try {
-      const res = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          paymentMethod: method.toUpperCase(),
-          subtotal,
-          discount,
-          shippingFee,
-          total,
-          customer: formData,
-          items: cart.map((item) => ({
-            productId: item.product.id,
-            name: item.product.name,
-            image: item.product.images[0],
-            variant: item.selectedColor || "Standard",
-            quantity: item.quantity,
-            unitPrice: item.product.price,
-          })),
-        }),
-      });
+    const orderPayload = {
+      paymentMethod: method.toUpperCase(),
+      subtotal,
+      discount,
+      shippingFee,
+      total,
+      customer: formData,
+      items: cart.map((item) => ({
+        productId: item.product.id,
+        name: item.product.name,
+        image: item.product.images[0],
+        variant: item.selectedColor || "Standard",
+        quantity: item.quantity,
+        unitPrice: item.product.price,
+      })),
+    };
 
-      const data = (await res.json()) as {
-        order?: { id: string; total: number };
-        error?: string;
-      };
-
-      if (!res.ok || !data.order?.id) {
-        setCheckoutError(data.error || "Unable to place order. Please sign in and try again.");
-        setIsProcessing(false);
-        return;
-      }
-
-      const finalOrderId = data.order.id;
+    const completeSuccess = (finalOrderId: string, finalTotal: number) => {
       setOrderId(finalOrderId);
       setAwbCode("Pending Acceptance");
       setIsProcessing(false);
@@ -119,12 +110,104 @@ export default function RazorpayModal() {
       setOrderSuccess({
         orderId: finalOrderId,
         items: [...cart],
-        amount: data.order.total ?? total,
+        amount: finalTotal,
         paymentMethod: method.toUpperCase(),
         pincode: formData.pincode,
       });
+    };
+
+    try {
+      // Cash on Delivery places order directly
+      if (method === "cod") {
+        const res = await apiFetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(orderPayload),
+        });
+        const data = (await res.json()) as {
+          order?: { id: string; total: number };
+          error?: string;
+        };
+        if (!res.ok || !data.order?.id) {
+          setCheckoutError(data.error || "Unable to place COD order.");
+          setIsProcessing(false);
+          return;
+        }
+        completeSuccess(data.order.id, data.order.total ?? total);
+        return;
+      }
+
+      // Prepaid (UPI / Card / Netbanking) -> Real Razorpay Order + Checkout SDK
+      const createRes = await apiFetch("/api/payments/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: orderPayload.items, discount }),
+      });
+      const createData = (await createRes.json()) as {
+        razorpayOrderId?: string;
+        amount?: number;
+        currency?: string;
+        keyId?: string;
+        error?: string;
+      };
+
+      if (!createRes.ok || !createData.razorpayOrderId || !createData.keyId) {
+        setCheckoutError(
+          createData.error ||
+            "Online payments are not configured yet. Please use Cash on Delivery (COD) for preview testing."
+        );
+        setIsProcessing(false);
+        return;
+      }
+
+      if (!window.Razorpay) {
+        setCheckoutError("Razorpay Checkout failed to load. Please refresh and try again.");
+        setIsProcessing(false);
+        return;
+      }
+
+      const rzp = new window.Razorpay({
+        key: createData.keyId,
+        amount: createData.amount,
+        currency: createData.currency || "INR",
+        name: "DUPPATI Cozy Home",
+        description: "Handcrafted Indian Home Textiles",
+        order_id: createData.razorpayOrderId,
+        prefill: {
+          name: formData.name,
+          email: formData.email,
+          contact: formData.phone,
+        },
+        theme: { color: "#541827" },
+        modal: {
+          ondismiss: () => setIsProcessing(false),
+        },
+        handler: async (response: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          const verifyRes = await apiFetch("/api/payments/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...response, orderPayload }),
+          });
+          const verifyData = (await verifyRes.json()) as {
+            order?: { id: string; total: number };
+            error?: string;
+          };
+          if (!verifyRes.ok || !verifyData.order?.id) {
+            setCheckoutError(verifyData.error || "Payment verification failed.");
+            setIsProcessing(false);
+            return;
+          }
+          completeSuccess(verifyData.order.id, verifyData.order.total ?? total);
+        },
+      });
+
+      rzp.open();
     } catch {
-      setCheckoutError("Network error while placing order.");
+      setCheckoutError("Network error while initiating checkout.");
       setIsProcessing(false);
     }
   };

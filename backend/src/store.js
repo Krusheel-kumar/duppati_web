@@ -2,6 +2,7 @@ import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
 import { fileURLToPath } from "url";
+import { ensureDbReady, hasDatabase, pool } from "./db.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "..", "data");
@@ -38,8 +39,80 @@ async function writeJson(filePath, data) {
   await fs.writeFile(filePath, JSON.stringify(data, null, 2), "utf-8");
 }
 
+function mapProductRow(row) {
+  return {
+    id: row.id,
+    storeCategory: row.store_category,
+    name: row.name,
+    tagline: row.tagline,
+    department: row.department,
+    departmentLabel: row.department_label,
+    subcategory: row.subcategory,
+    category: row.category,
+    categoryLabel: row.category_label,
+    price: Number(row.price),
+    originalPrice: Number(row.original_price),
+    discountPercent: Number(row.discount_percent),
+    rating: Number(row.rating),
+    reviewsCount: Number(row.reviews_count),
+    craft: row.craft,
+    fabric: row.fabric,
+    dimensions: row.dimensions,
+    inStock: row.in_stock,
+    isActive: row.is_active,
+    stockQty: Number(row.stock_qty),
+    badge: row.badge || undefined,
+    imagePosition: row.image_position || undefined,
+    images: row.images || [],
+    colors: row.colors || [],
+    sizes: row.sizes || [],
+    description: row.description,
+    details: row.details || [],
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapCustomerRow(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    address: row.address || "",
+    city: row.city || "",
+    state: row.state || "",
+    pincode: row.pincode || "",
+    createdAt: row.created_at,
+  };
+}
+
+function mapOrderRow(row) {
+  return {
+    id: row.id,
+    customerId: row.customer_id,
+    status: row.status,
+    paymentMethod: row.payment_method,
+    paymentStatus: row.payment_status,
+    razorpayOrderId: row.razorpay_order_id || undefined,
+    razorpayPaymentId: row.razorpay_payment_id || undefined,
+    subtotal: Number(row.subtotal),
+    discount: Number(row.discount),
+    shippingFee: Number(row.shipping_fee),
+    total: Number(row.total),
+    couponCode: row.coupon_code || null,
+    customer: row.customer,
+    items: row.items,
+    awbCode: row.awb_code || undefined,
+    courierName: row.courier_name || undefined,
+    notes: row.notes || undefined,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 // ---------- Products ----------
-async function ensureCatalog() {
+async function ensureCatalogJson() {
   const existing = await readJson(CATALOG_FILE, null);
   if (existing && existing.length > 0) return existing;
 
@@ -57,17 +130,29 @@ async function ensureCatalog() {
 }
 
 export async function listProducts(includeInactive = false) {
-  const all = await ensureCatalog();
+  if (hasDatabase) {
+    await ensureDbReady();
+    const sql = includeInactive
+      ? "SELECT * FROM products ORDER BY created_at DESC"
+      : "SELECT * FROM products WHERE is_active = true ORDER BY created_at DESC";
+    const { rows } = await pool.query(sql);
+    return rows.map(mapProductRow);
+  }
+  const all = await ensureCatalogJson();
   return includeInactive ? all : all.filter((p) => p.isActive);
 }
 
 export async function getProductById(id) {
-  const all = await ensureCatalog();
+  if (hasDatabase) {
+    await ensureDbReady();
+    const { rows } = await pool.query("SELECT * FROM products WHERE id = $1 LIMIT 1", [id]);
+    return rows[0] ? mapProductRow(rows[0]) : null;
+  }
+  const all = await ensureCatalogJson();
   return all.find((p) => p.id === id) || null;
 }
 
 export async function createProduct(input) {
-  const all = await ensureCatalog();
   const now = new Date().toISOString();
   const id = `prd-${Date.now().toString(36)}`;
   const price = Math.max(1, Math.round(Number(input.price) || 999));
@@ -118,16 +203,59 @@ export async function createProduct(input) {
     updatedAt: now,
   };
 
+  if (hasDatabase) {
+    await ensureDbReady();
+    await pool.query(
+      `INSERT INTO products (
+        id, store_category, name, tagline, department, department_label,
+        subcategory, category, category_label, price, original_price,
+        discount_percent, rating, reviews_count, craft, fabric, dimensions,
+        in_stock, is_active, stock_qty, badge, images, colors, sizes, description, details
+      ) VALUES (
+        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,
+        $18,$19,$20,$21,$22::jsonb,$23::jsonb,$24::jsonb,$25,$26::jsonb
+      )`,
+      [
+        created.id,
+        created.storeCategory,
+        created.name,
+        created.tagline,
+        created.department,
+        created.departmentLabel,
+        created.subcategory,
+        created.category,
+        created.categoryLabel,
+        created.price,
+        created.originalPrice,
+        created.discountPercent,
+        created.rating,
+        created.reviewsCount,
+        created.craft,
+        created.fabric,
+        created.dimensions,
+        created.inStock,
+        created.isActive,
+        created.stockQty,
+        created.badge || null,
+        JSON.stringify(created.images),
+        JSON.stringify(created.colors),
+        JSON.stringify(created.sizes),
+        created.description,
+        JSON.stringify(created.details),
+      ]
+    );
+    return created;
+  }
+
+  const all = await ensureCatalogJson();
   await writeJson(CATALOG_FILE, [created, ...all]);
   return created;
 }
 
 export async function updateProduct(id, patch) {
-  const all = await ensureCatalog();
-  const idx = all.findIndex((p) => p.id === id);
-  if (idx === -1) return null;
+  const current = await getProductById(id);
+  if (!current) return null;
 
-  const current = all[idx];
   const price =
     patch.price !== undefined ? Math.max(1, Math.round(Number(patch.price))) : current.price;
   const originalPrice =
@@ -147,13 +275,55 @@ export async function updateProduct(id, patch) {
     updatedAt: new Date().toISOString(),
   };
 
+  if (hasDatabase) {
+    await ensureDbReady();
+    await pool.query(
+      `UPDATE products SET
+        store_category = $2, name = $3, tagline = $4, craft = $5, fabric = $6,
+        price = $7, original_price = $8, discount_percent = $9, in_stock = $10,
+        is_active = $11, stock_qty = $12, badge = $13, images = $14::jsonb,
+        colors = $15::jsonb, sizes = $16::jsonb, description = $17, details = $18::jsonb,
+        updated_at = NOW()
+      WHERE id = $1`,
+      [
+        updated.id,
+        updated.storeCategory,
+        updated.name,
+        updated.tagline,
+        updated.craft,
+        updated.fabric,
+        updated.price,
+        updated.originalPrice,
+        updated.discountPercent,
+        updated.inStock,
+        updated.isActive,
+        updated.stockQty,
+        updated.badge || null,
+        JSON.stringify(updated.images),
+        JSON.stringify(updated.colors),
+        JSON.stringify(updated.sizes),
+        updated.description,
+        JSON.stringify(updated.details),
+      ]
+    );
+    return updated;
+  }
+
+  const all = await ensureCatalogJson();
+  const idx = all.findIndex((p) => p.id === id);
+  if (idx === -1) return null;
   all[idx] = updated;
   await writeJson(CATALOG_FILE, all);
   return updated;
 }
 
 export async function deleteProduct(id) {
-  const all = await ensureCatalog();
+  if (hasDatabase) {
+    await ensureDbReady();
+    const { rowCount } = await pool.query("DELETE FROM products WHERE id = $1", [id]);
+    return rowCount > 0;
+  }
+  const all = await ensureCatalogJson();
   const filtered = all.filter((p) => p.id !== id);
   if (filtered.length === all.length) return false;
   await writeJson(CATALOG_FILE, filtered);
@@ -180,7 +350,6 @@ function toPublicCustomer(c) {
 }
 
 export async function registerCustomer({ name, email, phone, password }) {
-  const customers = await readJson(CUSTOMERS_FILE, []);
   const cleanEmail = String(email).trim().toLowerCase();
   const cleanPhone = String(phone).replace(/\D/g, "").slice(-10);
 
@@ -191,6 +360,27 @@ export async function registerCustomer({ name, email, phone, password }) {
     return { error: "Password must be at least 6 characters." };
   }
 
+  const id = `cust-${Date.now().toString(36)}`;
+  const passwordHash = hashPassword(password);
+
+  if (hasDatabase) {
+    await ensureDbReady();
+    const dup = await pool.query(
+      "SELECT id FROM customers WHERE email = $1 OR phone = $2 LIMIT 1",
+      [cleanEmail, cleanPhone]
+    );
+    if (dup.rows.length > 0) {
+      return { error: "An account with this email or phone number already exists." };
+    }
+    const { rows } = await pool.query(
+      `INSERT INTO customers (id, name, email, phone, password_hash)
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [id, String(name).trim(), cleanEmail, cleanPhone, passwordHash]
+    );
+    return { customer: mapCustomerRow(rows[0]) };
+  }
+
+  const customers = await readJson(CUSTOMERS_FILE, []);
   const exists = customers.find(
     (c) => c.email.toLowerCase() === cleanEmail || c.phone === cleanPhone
   );
@@ -199,11 +389,11 @@ export async function registerCustomer({ name, email, phone, password }) {
   }
 
   const record = {
-    id: `cust-${Date.now().toString(36)}`,
+    id,
     name: String(name).trim(),
     email: cleanEmail,
     phone: cleanPhone,
-    passwordHash: hashPassword(password),
+    passwordHash,
     createdAt: new Date().toISOString(),
   };
 
@@ -212,10 +402,23 @@ export async function registerCustomer({ name, email, phone, password }) {
 }
 
 export async function loginCustomer({ identifier, password }) {
-  const customers = await readJson(CUSTOMERS_FILE, []);
   const rawId = String(identifier).trim().toLowerCase();
   const digits = rawId.replace(/\D/g, "").slice(-10);
 
+  if (hasDatabase) {
+    await ensureDbReady();
+    const { rows } = await pool.query(
+      "SELECT * FROM customers WHERE email = $1 OR phone = $2 LIMIT 1",
+      [rawId, digits.length === 10 ? digits : ""]
+    );
+    const found = rows[0];
+    if (!found || !verifyPassword(password, found.password_hash)) {
+      return { error: "Invalid email/phone or password." };
+    }
+    return { customer: mapCustomerRow(found) };
+  }
+
+  const customers = await readJson(CUSTOMERS_FILE, []);
   const found = customers.find(
     (c) => c.email.toLowerCase() === rawId || (digits.length === 10 && c.phone === digits)
   );
@@ -226,12 +429,25 @@ export async function loginCustomer({ identifier, password }) {
 }
 
 export async function getCustomerById(id) {
+  if (hasDatabase) {
+    await ensureDbReady();
+    const { rows } = await pool.query("SELECT * FROM customers WHERE id = $1 LIMIT 1", [id]);
+    return rows[0] ? mapCustomerRow(rows[0]) : null;
+  }
   const customers = await readJson(CUSTOMERS_FILE, []);
   const found = customers.find((c) => c.id === id);
   return found ? toPublicCustomer(found) : null;
 }
 
 export async function updateCustomerAddress(customerId, addr) {
+  if (hasDatabase) {
+    await ensureDbReady();
+    await pool.query(
+      `UPDATE customers SET address = $2, city = $3, state = $4, pincode = $5 WHERE id = $1`,
+      [customerId, addr.address || "", addr.city || "", addr.state || "", addr.pincode || ""]
+    );
+    return;
+  }
   const customers = await readJson(CUSTOMERS_FILE, []);
   const idx = customers.findIndex((c) => c.id === customerId);
   if (idx === -1) return;
@@ -239,26 +455,17 @@ export async function updateCustomerAddress(customerId, addr) {
   await writeJson(CUSTOMERS_FILE, customers);
 }
 
-// ---------- Orders ----------
-export async function listOrders() {
-  const orders = await readJson(ORDERS_FILE, []);
-  return orders.sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
-}
-
-export async function createOrder(input) {
-  const orders = await readJson(ORDERS_FILE, []);
-  const catalog = await ensureCatalog();
-
-  let computedSubtotal = 0;
+// ---------- Orders & Totals ----------
+export async function computeOrderTotals(items, discountInput = 0) {
+  const catalog = await listProducts(true);
+  let subtotal = 0;
   const verifiedItems = [];
 
-  for (const item of input.items) {
+  for (const item of items) {
     const match = catalog.find((p) => p.id === item.productId);
     const unitPrice = match ? match.price : Math.max(1, Number(item.unitPrice) || 0);
     const qty = Math.max(1, Math.round(Number(item.quantity) || 1));
-    computedSubtotal += unitPrice * qty;
+    subtotal += unitPrice * qty;
 
     verifiedItems.push({
       productId: item.productId,
@@ -268,33 +475,59 @@ export async function createOrder(input) {
       quantity: qty,
       unitPrice,
     });
+  }
 
+  const discount = Math.max(0, Math.round(Number(discountInput) || 0));
+  const shippingFee = subtotal >= 1999 ? 0 : 99;
+  const total = Math.max(1, subtotal - discount + shippingFee);
+
+  return { subtotal, discount, shippingFee, total, verifiedItems };
+}
+
+export async function listOrders() {
+  if (hasDatabase) {
+    await ensureDbReady();
+    const { rows } = await pool.query("SELECT * FROM orders ORDER BY created_at DESC");
+    return rows.map(mapOrderRow);
+  }
+  const orders = await readJson(ORDERS_FILE, []);
+  return orders.sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+}
+
+export async function createOrder(input) {
+  const { subtotal, discount, shippingFee, total, verifiedItems } = await computeOrderTotals(
+    input.items,
+    input.discount
+  );
+
+  // Deduct stock on catalog items
+  const catalog = await listProducts(true);
+  for (const item of verifiedItems) {
+    const match = catalog.find((p) => p.id === item.productId);
     if (match) {
-      const nextStock = Math.max(0, (match.stockQty ?? 15) - qty);
+      const nextStock = Math.max(0, (match.stockQty ?? 15) - item.quantity);
       await updateProduct(match.id, { stockQty: nextStock, inStock: nextStock > 0 });
     }
   }
 
-  const discount = Math.max(0, Math.round(Number(input.discount) || 0));
-  const shippingFee =
-    input.shippingFee !== undefined
-      ? Math.max(0, Math.round(Number(input.shippingFee)))
-      : computedSubtotal >= 1999
-      ? 0
-      : 99;
-  const total = Math.max(0, computedSubtotal - discount + shippingFee);
+  const existing = await listOrders();
+  const orderNumber = 100101 + existing.length;
+  const paymentMethod = String(input.paymentMethod || "UPI").toUpperCase();
+  const paymentStatus =
+    input.paymentStatus || (paymentMethod === "COD" ? "COD_PENDING" : "PAID");
 
   const now = new Date().toISOString();
-  const orderNumber = 100101 + orders.length;
-  const paymentMethod = String(input.paymentMethod || "UPI").toUpperCase();
-
   const order = {
     id: `DUP-${orderNumber}`,
     customerId: input.customerId,
     status: "NEW",
     paymentMethod,
-    paymentStatus: paymentMethod === "COD" ? "COD_PENDING" : "PAID",
-    subtotal: computedSubtotal,
+    paymentStatus,
+    razorpayOrderId: input.razorpayOrderId || undefined,
+    razorpayPaymentId: input.razorpayPaymentId || undefined,
+    subtotal,
     discount,
     shippingFee,
     total,
@@ -305,18 +538,45 @@ export async function createOrder(input) {
     updatedAt: now,
   };
 
-  await writeJson(ORDERS_FILE, [order, ...orders]);
+  if (hasDatabase) {
+    await ensureDbReady();
+    await pool.query(
+      `INSERT INTO orders (
+        id, customer_id, status, payment_method, payment_status,
+        razorpay_order_id, razorpay_payment_id, subtotal, discount,
+        shipping_fee, total, coupon_code, customer, items
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14::jsonb)`,
+      [
+        order.id,
+        order.customerId || null,
+        order.status,
+        order.paymentMethod,
+        order.paymentStatus,
+        order.razorpayOrderId || null,
+        order.razorpayPaymentId || null,
+        order.subtotal,
+        order.discount,
+        order.shippingFee,
+        order.total,
+        order.couponCode,
+        JSON.stringify(order.customer),
+        JSON.stringify(order.items),
+      ]
+    );
+    return order;
+  }
+
+  await writeJson(ORDERS_FILE, [order, ...existing]);
   return order;
 }
 
 export async function updateOrderStatus(id, patch) {
-  const orders = await readJson(ORDERS_FILE, []);
-  const idx = orders.findIndex((o) => o.id === id);
-  if (idx === -1) return null;
+  const all = await listOrders();
+  const current = all.find((o) => o.id === id);
+  if (!current) return null;
 
-  const current = orders[idx];
   if (patch.status === "CANCELLED" && current.status !== "CANCELLED") {
-    const catalog = await ensureCatalog();
+    const catalog = await listProducts(true);
     for (const item of current.items) {
       const match = catalog.find((p) => p.id === item.productId);
       if (match) {
@@ -345,7 +605,17 @@ export async function updateOrderStatus(id, patch) {
     updatedAt: new Date().toISOString(),
   };
 
-  orders[idx] = updated;
-  await writeJson(ORDERS_FILE, orders);
+  if (hasDatabase) {
+    await ensureDbReady();
+    await pool.query(
+      `UPDATE orders SET status = $2, awb_code = $3, courier_name = $4, notes = $5, updated_at = NOW() WHERE id = $1`,
+      [updated.id, updated.status, updated.awbCode || null, updated.courierName || null, updated.notes || null]
+    );
+    return updated;
+  }
+
+  const idx = all.findIndex((o) => o.id === id);
+  all[idx] = updated;
+  await writeJson(ORDERS_FILE, all);
   return updated;
 }

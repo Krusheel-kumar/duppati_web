@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import type { PublicCustomer } from "@/lib/customerRepo";
+import { apiFetch, CUSTOMER_TOKEN_KEY } from "@/lib/api";
 
 interface AuthContextType {
   customer: PublicCustomer | null;
@@ -25,7 +26,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshSession = useCallback(async () => {
     try {
-      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      const res = await apiFetch("/api/auth/me", { cache: "no-store" });
       if (res.ok) {
         const data = (await res.json()) as { customer: PublicCustomer | null };
         setCustomer(data.customer || null);
@@ -42,15 +43,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshSession]);
 
   const login = async (identifier: string, password: string) => {
-    const res = await fetch("/api/auth/login", {
+    const res = await apiFetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ identifier, password }),
     });
-    const data = (await res.json()) as { customer?: PublicCustomer; error?: string };
+    const data = (await res.json()) as {
+      customer?: PublicCustomer;
+      token?: string;
+      error?: string;
+    };
     if (!res.ok || !data.customer) {
       return { ok: false, error: data.error || "Login failed" };
     }
+    if (data.token) localStorage.setItem(CUSTOMER_TOKEN_KEY, data.token);
     setCustomer(data.customer);
     return { ok: true };
   };
@@ -61,21 +67,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     phone: string;
     password: string;
   }) => {
-    const res = await fetch("/api/auth/register", {
+    const res = await apiFetch("/api/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
     });
-    const data = (await res.json()) as { customer?: PublicCustomer; error?: string };
+    const data = (await res.json()) as {
+      customer?: PublicCustomer;
+      token?: string;
+      error?: string;
+    };
     if (!res.ok || !data.customer) {
       return { ok: false, error: data.error || "Registration failed" };
     }
+    if (data.token) localStorage.setItem(CUSTOMER_TOKEN_KEY, data.token);
     setCustomer(data.customer);
     return { ok: true };
   };
 
   const logout = async () => {
-    await fetch("/api/auth/me", { method: "DELETE" });
+    await apiFetch("/api/auth/me", { method: "DELETE" });
+    localStorage.removeItem(CUSTOMER_TOKEN_KEY);
     setCustomer(null);
   };
 

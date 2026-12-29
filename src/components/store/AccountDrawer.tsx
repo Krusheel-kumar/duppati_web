@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
+import { apiFetch } from "@/lib/api";
 import CustomerAuthForm from "@/components/auth/CustomerAuthForm";
 import type { OrderRecord, OrderStatus } from "@/lib/orderRepo";
 
@@ -45,7 +46,7 @@ export default function AccountDrawer({ isOpen, onClose }: AccountDrawerProps) {
     }
     setLoadingOrders(true);
     try {
-      const res = await fetch("/api/orders", { cache: "no-store" });
+      const res = await apiFetch("/api/orders", { cache: "no-store" });
       if (res.ok) {
         const data = (await res.json()) as { orders?: OrderRecord[] };
         if (Array.isArray(data.orders)) {

@@ -6,6 +6,8 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import multer from "multer";
+import Razorpay from "razorpay";
+import { ensureDbReady, hasDatabase } from "./db.js";
 import {
   UPLOADS_DIR,
   listProducts,
@@ -17,6 +19,7 @@ import {
   loginCustomer,
   getCustomerById,
   updateCustomerAddress,
+  computeOrderTotals,
   listOrders,
   createOrder,
   updateOrderStatus,
@@ -104,8 +107,20 @@ function requireAdmin(req, res, next) {
 }
 
 // ---------- Health ----------
-app.get("/health", (_req, res) => {
-  res.json({ ok: true, service: "duppati-backend" });
+app.get("/health", async (_req, res) => {
+  if (hasDatabase) {
+    try {
+      await ensureDbReady();
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err.message });
+    }
+  }
+  return res.json({
+    ok: true,
+    service: "duppati-backend",
+    database: hasDatabase ? "neon-postgres" : "local-json",
+    razorpayConfigured: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
+  });
 });
 
 // ---------- Public Products ----------
@@ -195,6 +210,117 @@ app.post("/api/orders", async (req, res) => {
     pincode: body.customer.pincode || "",
   });
   return res.status(201).json({ order });
+});
+
+// ---------- Razorpay Payments ----------
+function getRazorpayClient() {
+  const key_id = process.env.RAZORPAY_KEY_ID;
+  const key_secret = process.env.RAZORPAY_KEY_SECRET;
+  if (!key_id || !key_secret) return null;
+  return new Razorpay({ key_id, key_secret });
+}
+
+app.post("/api/payments/create-order", async (req, res) => {
+  const sessionCustomer = await getSessionCustomer(req);
+  if (!sessionCustomer) {
+    return res.status(401).json({ error: "Please sign in or create an account to pay." });
+  }
+
+  const rzp = getRazorpayClient();
+  if (!rzp) {
+    return res.status(501).json({
+      error: "Razorpay keys are not configured on the backend yet.",
+    });
+  }
+
+  const { items, discount } = req.body || {};
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: "Cart items are required" });
+  }
+
+  const { total } = await computeOrderTotals(items, discount);
+  const rzpOrder = await rzp.orders.create({
+    amount: total * 100, // paise
+    currency: "INR",
+    receipt: `dup_${Date.now()}`,
+  });
+
+  return res.json({
+    razorpayOrderId: rzpOrder.id,
+    amount: rzpOrder.amount,
+    currency: rzpOrder.currency,
+    keyId: process.env.RAZORPAY_KEY_ID,
+  });
+});
+
+app.post("/api/payments/verify", async (req, res) => {
+  const sessionCustomer = await getSessionCustomer(req);
+  if (!sessionCustomer) {
+    return res.status(401).json({ error: "Please sign in to verify payment." });
+  }
+
+  const secret = process.env.RAZORPAY_KEY_SECRET;
+  if (!secret) {
+    return res.status(501).json({ error: "Razorpay secret is not configured." });
+  }
+
+  const {
+    razorpay_order_id,
+    razorpay_payment_id,
+    razorpay_signature,
+    orderPayload,
+  } = req.body || {};
+
+  if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    return res.status(400).json({ error: "Missing Razorpay payment signature fields." });
+  }
+
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+    .digest("hex");
+
+  if (
+    expected.length !== razorpay_signature.length ||
+    !crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(razorpay_signature))
+  ) {
+    return res.status(400).json({ error: "Invalid Razorpay payment signature." });
+  }
+
+  const order = await createOrder({
+    ...(orderPayload || {}),
+    customerId: sessionCustomer.id,
+    paymentStatus: "PAID",
+    razorpayOrderId: razorpay_order_id,
+    razorpayPaymentId: razorpay_payment_id,
+  });
+
+  if (orderPayload?.customer) {
+    await updateCustomerAddress(sessionCustomer.id, {
+      address: orderPayload.customer.address || "",
+      city: orderPayload.customer.city || "",
+      state: orderPayload.customer.state || "",
+      pincode: orderPayload.customer.pincode || "",
+    });
+  }
+
+  return res.status(201).json({ order });
+});
+
+app.post("/api/webhooks/razorpay", (req, res) => {
+  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  const sig = req.headers["x-razorpay-signature"];
+  if (!webhookSecret || typeof sig !== "string") {
+    return res.status(400).json({ error: "Missing webhook secret or signature" });
+  }
+  const expected = crypto
+    .createHmac("sha256", webhookSecret)
+    .update(JSON.stringify(req.body))
+    .digest("hex");
+  if (sig !== expected) {
+    return res.status(400).json({ error: "Invalid webhook signature" });
+  }
+  return res.json({ received: true });
 });
 
 // ---------- Admin Auth ----------

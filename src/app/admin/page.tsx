@@ -25,6 +25,7 @@ import { STORE_CATEGORY_TABS } from "@/data/storeCatalog";
 import type { AdminProduct } from "@/lib/productRepo";
 import type { OrderRecord } from "@/lib/orderRepo";
 import AdminOrdersTab from "@/components/admin/AdminOrdersTab";
+import { ADMIN_TOKEN_KEY, apiFetch } from "@/lib/api";
 
 interface ProductFormState {
   name: string;
@@ -94,7 +95,7 @@ export default function AdminDashboardPage() {
   const fetchProducts = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/products", { cache: "no-store" });
+      const res = await apiFetch("/api/admin/products", { cache: "no-store" }, "admin");
       const data = (await res.json()) as { products?: AdminProduct[] };
       if (Array.isArray(data.products)) {
         setProducts(data.products);
@@ -106,7 +107,7 @@ export default function AdminDashboardPage() {
 
   const fetchOrders = async () => {
     try {
-      const res = await fetch("/api/admin/orders", { cache: "no-store" });
+      const res = await apiFetch("/api/admin/orders", { cache: "no-store" }, "admin");
       const data = (await res.json()) as { orders?: OrderRecord[] };
       if (Array.isArray(data.orders)) {
         setOrders(data.orders);
@@ -119,7 +120,7 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     const check = async () => {
       try {
-        const res = await fetch("/api/admin/auth", { cache: "no-store" });
+        const res = await apiFetch("/api/admin/auth", { cache: "no-store" }, "admin");
         const data = (await res.json()) as { authenticated?: boolean };
         if (data.authenticated) {
           setIsAuthed(true);
@@ -138,16 +139,21 @@ export default function AdminDashboardPage() {
     setLoggingIn(true);
     setLoginError(null);
     try {
-      const res = await fetch("/api/admin/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
-      });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
+      const res = await apiFetch(
+        "/api/admin/auth",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+        },
+        "admin"
+      );
+      const data = (await res.json()) as { ok?: boolean; token?: string; error?: string };
       if (!res.ok || !data.ok) {
         setLoginError(data.error || "Invalid credentials");
         return;
       }
+      if (data.token) localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
       setIsAuthed(true);
       fetchProducts();
       fetchOrders();
@@ -159,7 +165,8 @@ export default function AdminDashboardPage() {
   };
 
   const handleAdminLogout = async () => {
-    await fetch("/api/admin/auth", { method: "DELETE" });
+    await apiFetch("/api/admin/auth", { method: "DELETE" }, "admin");
+    localStorage.removeItem(ADMIN_TOKEN_KEY);
     setIsAuthed(false);
     setProducts([]);
     setOrders([]);
@@ -232,7 +239,7 @@ export default function AdminDashboardPage() {
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      const res = await apiFetch("/api/admin/upload", { method: "POST", body: fd }, "admin");
       const data = (await res.json()) as { url?: string; error?: string };
       if (!res.ok || !data.url) {
         setFormError(data.error || "Upload failed");
@@ -282,13 +289,14 @@ export default function AdminDashboardPage() {
     };
 
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         editingId ? `/api/admin/products/${editingId}` : "/api/admin/products",
         {
           method: editingId ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
-        }
+        },
+        "admin"
       );
 
       if (!res.ok) {
@@ -311,20 +319,28 @@ export default function AdminDashboardPage() {
     setProducts((prev) =>
       prev.map((p) => (p.id === product.id ? { ...p, isActive: nextActive } : p))
     );
-    await fetch(`/api/admin/products/${product.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: nextActive }),
-    });
+    await apiFetch(
+      `/api/admin/products/${product.id}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: nextActive }),
+      },
+      "admin"
+    );
   };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
-      const res = await fetch(`/api/admin/products/${deleteTarget.id}`, {
-        method: "DELETE",
-      });
+      const res = await apiFetch(
+        `/api/admin/products/${deleteTarget.id}`,
+        {
+          method: "DELETE",
+        },
+        "admin"
+      );
       if (res.ok) {
         setProducts((prev) => prev.filter((p) => p.id !== deleteTarget.id));
         setDeleteTarget(null);

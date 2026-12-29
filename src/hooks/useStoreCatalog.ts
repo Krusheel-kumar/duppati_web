@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { STORE_PRODUCTS, StoreProduct } from "@/data/storeCatalog";
+import { apiFetch } from "@/lib/api";
 
 export function useStoreCatalog() {
   const [products, setProducts] = useState<StoreProduct[]>(STORE_PRODUCTS);
@@ -9,7 +10,7 @@ export function useStoreCatalog() {
 
   const refresh = useCallback(async () => {
     try {
-      const res = await fetch("/api/products", { cache: "no-store" });
+      const res = await apiFetch("/api/products", { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as { products?: StoreProduct[] };
       if (Array.isArray(data.products)) {

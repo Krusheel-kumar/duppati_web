@@ -15,6 +15,7 @@ import {
   ZoomIn,
 } from "lucide-react";
 import type { OrderRecord, OrderStatus } from "@/lib/orderRepo";
+import { apiFetch } from "@/lib/api";
 
 interface AdminOrdersTabProps {
   orders: OrderRecord[];
@@ -60,11 +61,15 @@ export default function AdminOrdersTab({
   const handleTransition = async (orderId: string, nextStatus: OrderStatus) => {
     setUpdatingId(orderId);
     try {
-      const res = await fetch(`/api/admin/orders/${orderId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: nextStatus }),
-      });
+      const res = await apiFetch(
+        `/api/admin/orders/${orderId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: nextStatus }),
+        },
+        "admin"
+      );
       if (res.ok) {
         const data = (await res.json()) as { order: OrderRecord };
         onStatusUpdated(data.order);
