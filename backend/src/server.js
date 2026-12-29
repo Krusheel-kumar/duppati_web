@@ -7,6 +7,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import multer from "multer";
 import Razorpay from "razorpay";
+import { v2 as cloudinary } from "cloudinary";
 import { ensureDbReady, hasDatabase } from "./db.js";
 import {
   UPLOADS_DIR,
@@ -120,6 +121,11 @@ app.get("/health", async (_req, res) => {
     service: "duppati-backend",
     database: hasDatabase ? "neon-postgres" : "local-json",
     razorpayConfigured: Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
+    cloudinaryConfigured: Boolean(
+      process.env.CLOUDINARY_CLOUD_NAME &&
+        process.env.CLOUDINARY_API_KEY &&
+        process.env.CLOUDINARY_API_SECRET
+    ),
   });
 });
 
@@ -375,20 +381,36 @@ app.delete("/api/admin/products/:id", requireAdmin, async (req, res) => {
   return res.json({ ok: true });
 });
 
-// ---------- Admin Image Upload ----------
+// ---------- Admin Image Upload (Cloudinary or Local Disk Fallback) ----------
+const hasCloudinary = Boolean(
+  process.env.CLOUDINARY_CLOUD_NAME &&
+    process.env.CLOUDINARY_API_KEY &&
+    process.env.CLOUDINARY_API_SECRET
+);
+
+if (hasCloudinary) {
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+  });
+}
+
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
-    filename: (_req, file, cb) => {
-      const ext = path.extname(file.originalname) || ".png";
-      const base = path
-        .basename(file.originalname, ext)
-        .toLowerCase()
-        .replace(/[^a-z0-9-_]+/g, "-")
-        .slice(0, 40);
-      cb(null, `${Date.now()}-${base || "product"}${ext}`);
-    },
-  }),
+  storage: hasCloudinary
+    ? multer.memoryStorage()
+    : multer.diskStorage({
+        destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
+        filename: (_req, file, cb) => {
+          const ext = path.extname(file.originalname) || ".png";
+          const base = path
+            .basename(file.originalname, ext)
+            .toLowerCase()
+            .replace(/[^a-z0-9-_]+/g, "-")
+            .slice(0, 40);
+          cb(null, `${Date.now()}-${base || "product"}${ext}`);
+        },
+      }),
   limits: { fileSize: 8 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const ok = ["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.mimetype);
@@ -396,8 +418,28 @@ const upload = multer({
   },
 });
 
-app.post("/api/admin/upload", requireAdmin, upload.single("file"), (req, res) => {
+app.post("/api/admin/upload", requireAdmin, upload.single("file"), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: "No image file provided" });
+
+  if (hasCloudinary && req.file.buffer) {
+    try {
+      const result = await new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          { folder: "duppati_products", resource_type: "image" },
+          (error, uploaded) => {
+            if (error || !uploaded) reject(error || new Error("Cloudinary upload failed"));
+            else resolve(uploaded);
+          }
+        );
+        stream.end(req.file.buffer);
+      });
+      return res.status(201).json({ url: result.secure_url });
+    } catch (err) {
+      console.error("Cloudinary upload error:", err);
+      return res.status(500).json({ error: "Cloudinary upload failed" });
+    }
+  }
+
   const baseUrl = `${req.protocol}://${req.get("host")}`;
   return res.status(201).json({ url: `${baseUrl}/uploads/${req.file.filename}` });
 });
