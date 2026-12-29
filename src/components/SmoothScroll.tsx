@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Lenis from "lenis";
 
-export default function SmoothScroll({ children }: { children: React.ReactNode }) {
+function LenisController() {
   const pathname = usePathname();
   const lenisRef = useRef<Lenis | null>(null);
 
@@ -50,5 +50,16 @@ export default function SmoothScroll({ children }: { children: React.ReactNode }
     };
   }, [pathname]);
 
-  return <>{children}</>;
+  return null;
+}
+
+export default function SmoothScroll({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <Suspense fallback={null}>
+        <LenisController />
+      </Suspense>
+      {children}
+    </>
+  );
 }

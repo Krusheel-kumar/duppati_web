@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   X,
@@ -15,6 +15,8 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
+import { useAuth } from "@/context/AuthContext";
+import CustomerAuthForm from "@/components/auth/CustomerAuthForm";
 import confetti from "canvas-confetti";
 
 export default function RazorpayModal() {
@@ -28,38 +30,85 @@ export default function RazorpayModal() {
     shippingFee,
     setOrderSuccess,
   } = useCart();
+  const { customer } = useAuth();
 
   const [method, setMethod] = useState<"upi" | "card" | "netbanking" | "cod">("upi");
   const [upiOption, setUpiOption] = useState<"gpay" | "phonepe" | "paytm" | "custom">("gpay");
   const [customUpi, setCustomUpi] = useState("");
   const [formData, setFormData] = useState({
-    name: "Aaditya Sharma",
-    phone: "9876543210",
-    email: "aaditya@example.com",
-    address: "B-42, Civil Lines, Near Raj Mandir",
-    city: "Jaipur",
-    state: "Rajasthan",
-    pincode: "302001",
+    name: "",
+    phone: "",
+    email: "",
+    address: "",
+    city: "",
+    state: "",
+    pincode: "",
   });
   const [isProcessing, setIsProcessing] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [orderId, setOrderId] = useState("");
   const [awbCode, setAwbCode] = useState("");
 
+  useEffect(() => {
+    if (!customer) return;
+    setFormData((prev) => ({
+      name: customer.name || prev.name,
+      phone: customer.phone || prev.phone,
+      email: customer.email || prev.email,
+      address: customer.address || prev.address,
+      city: customer.city || prev.city,
+      state: customer.state || prev.state,
+      pincode: customer.pincode || prev.pincode,
+    }));
+  }, [customer]);
+
   if (!isCheckoutOpen && !isSuccess) return null;
 
-  const handlePay = (e: React.FormEvent) => {
+  const handlePay = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsProcessing(true);
+    setCheckoutError(null);
 
-    const generatedOrderId = "DUP-" + Math.floor(100000 + Math.random() * 900000);
-    setOrderId(generatedOrderId);
-    setAwbCode("SR" + Math.floor(100000000 + Math.random() * 900000000));
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          paymentMethod: method.toUpperCase(),
+          subtotal,
+          discount,
+          shippingFee,
+          total,
+          customer: formData,
+          items: cart.map((item) => ({
+            productId: item.product.id,
+            name: item.product.name,
+            image: item.product.images[0],
+            variant: item.selectedColor || "Standard",
+            quantity: item.quantity,
+            unitPrice: item.product.price,
+          })),
+        }),
+      });
 
-    // Simulate Razorpay secure payment gateway
-    setTimeout(() => {
+      const data = (await res.json()) as {
+        order?: { id: string; total: number };
+        error?: string;
+      };
+
+      if (!res.ok || !data.order?.id) {
+        setCheckoutError(data.error || "Unable to place order. Please sign in and try again.");
+        setIsProcessing(false);
+        return;
+      }
+
+      const finalOrderId = data.order.id;
+      setOrderId(finalOrderId);
+      setAwbCode("Pending Acceptance");
       setIsProcessing(false);
       setIsSuccess(true);
+
       confetti({
         particleCount: 80,
         spread: 80,
@@ -68,30 +117,58 @@ export default function RazorpayModal() {
       });
 
       setOrderSuccess({
-        orderId: generatedOrderId,
+        orderId: finalOrderId,
         items: [...cart],
-        amount: total,
+        amount: data.order.total ?? total,
         paymentMethod: method.toUpperCase(),
         pincode: formData.pincode,
       });
-    }, 1500);
+    } catch {
+      setCheckoutError("Network error while placing order.");
+      setIsProcessing(false);
+    }
   };
 
   const handleClose = () => {
     setIsSuccess(false);
+    setCheckoutError(null);
     closeCheckout();
   };
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
         <motion.div
           initial={{ opacity: 0, scale: 0.96, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 15 }}
-          className="relative w-full max-w-2xl bg-white rounded-md shadow-2xl overflow-hidden border border-[#E5DDD0]"
+          className="relative w-full max-w-2xl bg-white rounded-md shadow-2xl overflow-hidden border border-[#E5DDD0] my-auto"
         >
-          {isSuccess ? (
+          {!customer && !isSuccess ? (
+            <div className="p-5 sm:p-8 bg-[#FAF6F0] space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] uppercase tracking-[0.2em] font-semibold text-[#C28A42]">
+                    Step 1 of 2 • Account Required
+                  </span>
+                  <h2 className="font-serif text-xl sm:text-2xl text-[#29251F]">
+                    Sign in or Register to Place Order
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  aria-label="Close checkout"
+                  className="p-2 rounded-full hover:bg-white text-stone-500 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <CustomerAuthForm
+                subtitle="Customer registration is required so you can track your order and receive studio updates."
+              />
+            </div>
+          ) : isSuccess ? (
             /* Success confirmation */
             <div className="p-8 sm:p-12 text-center flex flex-col items-center">
               <div className="w-14 h-14 rounded-full bg-[#FAF6F0] border border-[#C28A42] flex items-center justify-center text-[#541827] mb-4">
@@ -166,6 +243,11 @@ export default function RazorpayModal() {
               </div>
 
               <form onSubmit={handlePay} className="p-6 max-h-[78vh] overflow-y-auto">
+                {checkoutError && (
+                  <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+                    {checkoutError}
+                  </div>
+                )}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {/* Delivery details */}
                   <div>

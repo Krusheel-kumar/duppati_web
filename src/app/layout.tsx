@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import SmoothScroll from "@/components/SmoothScroll";
 import { CartProvider } from "@/context/CartContext";
+import { AuthProvider } from "@/context/AuthContext";
 
 export const metadata: Metadata = {
   title: "DUPPATI Cozy Home — Handcrafted Indian Home Textiles",
@@ -22,11 +23,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="antialiased">
-      <body className="min-h-screen flex flex-col bg-[#F7F1E8] text-[#29251F] font-sans antialiased">
-        <CartProvider>
-          <SmoothScroll>{children}</SmoothScroll>
-        </CartProvider>
+    <html lang="en" className="antialiased" suppressHydrationWarning>
+      <body
+        suppressHydrationWarning
+        className="min-h-screen flex flex-col bg-[#F7F1E8] text-[#29251F] font-sans antialiased"
+      >
+        <AuthProvider>
+          <CartProvider>
+            <SmoothScroll>{children}</SmoothScroll>
+          </CartProvider>
+        </AuthProvider>
       </body>
     </html>
   );
