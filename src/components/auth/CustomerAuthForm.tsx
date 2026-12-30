@@ -236,11 +236,11 @@ export default function CustomerAuthForm({
     }
   };
 
-  const handleResend = () => {
+  const handleResend = (channel: string | null = null) => {
     if (usedMsg91 && typeof window.retryOtp === "function") {
       setError(null);
       window.retryOtp(
-        null,
+        channel,
         () => {},
         () => setError("Could not resend OTP right now.")
       );
@@ -293,7 +293,7 @@ export default function CustomerAuthForm({
               />
             </div>
             <p className="text-[11px] text-[#736B63] mt-1.5">
-              Instant SMS OTP verification — no password required.
+              Instant OTP verification via WhatsApp / SMS — no password required.
             </p>
           </div>
 
@@ -331,14 +331,23 @@ export default function CustomerAuthForm({
 
           {usedMsg91 ? (
             <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs text-emerald-900">
-              <span>SMS OTP sent to +91 {phone}</span>
-              <button
-                type="button"
-                onClick={handleResend}
-                className="font-semibold text-[#541827] hover:underline cursor-pointer"
-              >
-                Resend
-              </button>
+              <span>OTP sent to +91 {phone}</span>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleResend("12")}
+                  className="font-semibold text-emerald-800 hover:underline cursor-pointer"
+                >
+                  WhatsApp
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleResend(null)}
+                  className="font-semibold text-[#541827] hover:underline cursor-pointer"
+                >
+                  Resend
+                </button>
+              </div>
             </div>
           ) : (
             demoOtpHint && (
