@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "motion/react";
-import { Heart, ShoppingBag, Star, Check, SlidersHorizontal, Sparkles } from "lucide-react";
+import { Heart, ShoppingBag, Star, Check, SlidersHorizontal } from "lucide-react";
 import {
   STORE_CATEGORY_TABS,
   StoreProduct,
@@ -74,12 +74,9 @@ export default function ProductShowcaseSection({
       <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10">
         {/* Header + Sort */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5 sm:mb-7">
-          <div>
-            <div className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] uppercase tracking-[0.24em] text-[#C28A42] font-semibold">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Handcrafted Collection</span>
-            </div>
-            <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-[#29251F] mt-1">
+          <div className="space-y-1.5">
+            <div className="w-8 h-[1.5px] bg-[#C28A42]" />
+            <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-[#29251F]">
               {activeTabLabel}{" "}
               <span className="text-sm sm:text-base font-sans text-[#736B63] font-normal">
                 ({filteredProducts.length})
