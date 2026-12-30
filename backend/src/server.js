@@ -339,18 +339,28 @@ app.post("/api/payments/create-order", async (req, res) => {
   }
 
   const { total } = await computeOrderTotals(items, discount);
-  const rzpOrder = await rzp.orders.create({
-    amount: total * 100, // paise
-    currency: "INR",
-    receipt: `dup_${Date.now()}`,
-  });
+  const amountPaise = Math.round(total * 100);
+  if (amountPaise < 100) {
+    return res.status(400).json({ error: "Order amount must be at least ₹1 (100 paise)." });
+  }
 
-  return res.json({
-    razorpayOrderId: rzpOrder.id,
-    amount: rzpOrder.amount,
-    currency: rzpOrder.currency,
-    keyId: process.env.RAZORPAY_KEY_ID,
-  });
+  try {
+    const rzpOrder = await rzp.orders.create({
+      amount: amountPaise,
+      currency: "INR",
+      receipt: `dup_${Date.now()}`,
+    });
+
+    return res.json({
+      razorpayOrderId: rzpOrder.id,
+      amount: rzpOrder.amount,
+      currency: rzpOrder.currency,
+      keyId: process.env.RAZORPAY_KEY_ID,
+    });
+  } catch (err) {
+    console.error("Razorpay order creation error:", err);
+    return res.status(500).json({ error: "Failed to create Razorpay order." });
+  }
 });
 
 app.post("/api/payments/verify", async (req, res) => {
