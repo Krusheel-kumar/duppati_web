@@ -58,6 +58,7 @@ export default function RazorpayModal() {
     pincode: "",
   });
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isRazorpayOpen, setIsRazorpayOpen] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [orderId, setOrderId] = useState("");
@@ -210,13 +211,17 @@ export default function RazorpayModal() {
         },
         theme: { color: "#541827" },
         modal: {
-          ondismiss: () => setIsProcessing(false),
+          ondismiss: () => {
+            setIsRazorpayOpen(false);
+            setIsProcessing(false);
+          },
         },
         handler: async (response: {
           razorpay_order_id: string;
           razorpay_payment_id: string;
           razorpay_signature: string;
         }) => {
+          setIsRazorpayOpen(false);
           try {
             const verifyRes = await apiFetch("/api/payments/verify", {
               method: "POST",
@@ -241,12 +246,14 @@ export default function RazorpayModal() {
       });
 
       rzp.on?.("payment.failed", (resp: { error?: { description?: string } }) => {
+        setIsRazorpayOpen(false);
         setCheckoutError(
           resp?.error?.description || "Payment was declined or cancelled. Please try again."
         );
         setIsProcessing(false);
       });
 
+      setIsRazorpayOpen(true);
       rzp.open();
     } catch {
       setCheckoutError("Network error while initiating checkout.");
@@ -255,6 +262,7 @@ export default function RazorpayModal() {
   };
 
   const handleClose = () => {
+    setIsRazorpayOpen(false);
     setIsProcessing(false);
     setIsSuccess(false);
     setCheckoutError(null);
@@ -265,7 +273,9 @@ export default function RazorpayModal() {
     <AnimatePresence>
       <div
         data-lenis-prevent="true"
-        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 sm:backdrop-blur-xs"
+        className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 sm:backdrop-blur-xs transition-opacity ${
+          isRazorpayOpen ? "opacity-0 pointer-events-none" : "opacity-100"
+        }`}
       >
         <motion.div
           initial={{ opacity: 0, scale: 0.98, y: 20 }}
