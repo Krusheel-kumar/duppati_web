@@ -221,7 +221,7 @@ export default function HeroShowcase({ activeSlideId, onOrderNow }: HeroShowcase
       </div>
 
       {/* Mobile-Only Compact Action Strip Below Photo */}
-      <div className="lg:hidden w-full bg-[#FAF6F0] px-3.5 pt-2.5 pb-2 flex items-center justify-between gap-2.5">
+      <div className="lg:hidden w-full bg-[#FAF6F0] px-3.5 pt-2.5 pb-3 flex items-center justify-between gap-2.5">
         <div className="min-w-0">
           <h2 className="font-serif text-[17px] text-[#29251F] font-medium leading-tight truncate">
             {activeSlide.category}
@@ -239,60 +239,6 @@ export default function HeroShowcase({ activeSlideId, onOrderNow }: HeroShowcase
           <span>Order Now</span>
           <ArrowRight className="w-3 h-3 transition-transform duration-300 group-hover:translate-x-1" />
         </button>
-      </div>
-
-      {/* Editorial 8-Category Pill & Progress Rail */}
-      <div className="w-full bg-[#FAF6F0] border-t border-[#E5DDD0]/80">
-        <div className="max-w-[1600px] mx-auto px-3 sm:px-8 lg:px-12 py-2 lg:py-2.5">
-          <div className="flex items-center justify-start lg:justify-center gap-2 sm:gap-3.5 overflow-x-auto no-scrollbar">
-            {HERO_CATEGORY_SLIDES.map((slide, idx) => {
-              const isActive = idx === currentIndex;
-              return (
-                <button
-                  key={slide.id}
-                  type="button"
-                  onClick={() => goToSlide(idx)}
-                  className={`relative shrink-0 px-3 py-1.5 rounded-full text-left transition-all cursor-pointer overflow-hidden ${
-                    isActive
-                      ? "bg-white text-[#541827] border border-[#C28A42]/50 shadow-2xs"
-                      : "text-[#736B63] hover:text-[#29251F] border border-transparent"
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`text-[10px] font-mono ${
-                        isActive ? "text-[#C28A42] font-bold" : "text-[#736B63]/65"
-                      }`}
-                    >
-                      {slide.number}
-                    </span>
-                    <span
-                      className={`text-[11px] sm:text-xs whitespace-nowrap tracking-wide ${
-                        isActive ? "font-semibold" : "font-normal"
-                      }`}
-                    >
-                      {slide.category}
-                    </span>
-                  </div>
-
-                  {/* Subtle 5-Second Gold Progress Bar Inside Active Pill */}
-                  {isActive && (
-                    <motion.span
-                      key={`progress-${slide.id}-${isPaused}`}
-                      initial={{ scaleX: 0 }}
-                      animate={{ scaleX: isPaused ? 0.35 : 1 }}
-                      transition={{
-                        duration: isPaused ? 0.2 : SLIDE_DURATION_MS / 1000,
-                        ease: "linear",
-                      }}
-                      className="absolute bottom-0 inset-x-0 h-[2px] bg-[#C28A42] origin-left"
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
       </div>
     </section>
   );
