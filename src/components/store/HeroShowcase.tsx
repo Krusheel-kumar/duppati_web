@@ -173,7 +173,7 @@ export default function HeroShowcase({ activeSlideId, onOrderNow }: HeroShowcase
       {/* Editorial Lookbook Stage: 100% Unzoomed, Crystal-Clear 21:9 Photography on Mobile & Desktop */}
       <div className="w-full bg-gradient-to-b from-[#EDE1D1]/70 to-[#F7F1E8] lg:py-3">
         <div className="max-w-[1140px] mx-auto lg:px-6">
-          <div className="relative w-full aspect-[21/9] overflow-hidden lg:rounded-2xl bg-[#EFE5D7] lg:border lg:border-[#C28A42]/30 lg:shadow-[0_14px_40px_rgba(35,30,25,0.09)]">
+          <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] lg:aspect-[21/9] overflow-hidden lg:rounded-2xl bg-[#EFE5D7] lg:border lg:border-[#C28A42]/30 lg:shadow-[0_14px_40px_rgba(35,30,25,0.09)]">
             <AnimatePresence initial={false}>
               <motion.div
                 key={activeSlide.id}
@@ -221,12 +221,12 @@ export default function HeroShowcase({ activeSlideId, onOrderNow }: HeroShowcase
       </div>
 
       {/* Mobile-Only Compact Action Strip Below Photo (Zero cloudiness or overlap on image) */}
-      <div className="lg:hidden w-full bg-[#FAF6F0] border-t border-[#E5DDD0] px-3.5 py-2.5 flex items-center justify-between gap-3">
+      <div className="lg:hidden w-full bg-[#FAF6F0] border-t border-[#E5DDD0] px-3.5 py-2 flex items-center justify-between gap-2.5">
         <div>
-          <h2 className="font-serif text-lg sm:text-xl text-[#29251F] font-medium leading-tight">
+          <h2 className="font-serif text-base sm:text-lg text-[#29251F] font-medium leading-tight">
             {activeSlide.category}
           </h2>
-          <p className="text-[11px] font-semibold text-[#541827] tracking-wide">
+          <p className="text-[10px] font-semibold text-[#541827] tracking-wide">
             {activeSlide.priceAnchor}
           </p>
         </div>
@@ -234,10 +234,10 @@ export default function HeroShowcase({ activeSlideId, onOrderNow }: HeroShowcase
         <button
           type="button"
           onClick={() => onOrderNow(activeSlide)}
-          className="shrink-0 group px-4 py-2 rounded-full bg-[#541827] hover:bg-[#6a1f32] text-white text-[10px] uppercase tracking-[0.18em] font-semibold inline-flex items-center gap-1.5 shadow-xs border border-[#C28A42]/60 active:scale-95 transition cursor-pointer"
+          className="shrink-0 group px-3.5 py-1.5 rounded-full bg-[#541827] hover:bg-[#6a1f32] text-white text-[9px] uppercase tracking-[0.16em] font-semibold inline-flex items-center gap-1.5 shadow-xs border border-[#C28A42]/60 active:scale-95 transition cursor-pointer"
         >
           <span>Order Now</span>
-          <ArrowRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:translate-x-1" />
+          <ArrowRight className="w-3 h-3 transition-transform duration-300 group-hover:translate-x-1" />
         </button>
       </div>
 
