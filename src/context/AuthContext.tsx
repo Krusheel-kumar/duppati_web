@@ -8,6 +8,15 @@ interface AuthContextType {
   customer: PublicCustomer | null;
   isAuthLoading: boolean;
   refreshSession: () => Promise<void>;
+  sendOtp: (
+    phone: string
+  ) => Promise<{ ok: boolean; exists?: boolean; demoOtp?: string; error?: string }>;
+  verifyOtp: (input: {
+    phone: string;
+    otp: string;
+    name?: string;
+    email?: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
   login: (identifier: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   register: (input: {
     name: string;
@@ -41,6 +50,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshSession();
   }, [refreshSession]);
+
+  const sendOtp = async (phone: string) => {
+    const res = await apiFetch("/api/auth/send-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone }),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      exists?: boolean;
+      demoOtp?: string;
+      error?: string;
+    };
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error || "Could not send OTP" };
+    }
+    return { ok: true, exists: data.exists, demoOtp: data.demoOtp };
+  };
+
+  const verifyOtp = async (input: {
+    phone: string;
+    otp: string;
+    name?: string;
+    email?: string;
+  }) => {
+    const res = await apiFetch("/api/auth/verify-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+    const data = (await res.json()) as {
+      customer?: PublicCustomer;
+      token?: string;
+      error?: string;
+    };
+    if (!res.ok || !data.customer) {
+      return { ok: false, error: data.error || "OTP verification failed" };
+    }
+    if (data.token) localStorage.setItem(CUSTOMER_TOKEN_KEY, data.token);
+    setCustomer(data.customer);
+    return { ok: true };
+  };
 
   const login = async (identifier: string, password: string) => {
     const res = await apiFetch("/api/auth/login", {
@@ -93,7 +144,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ customer, isAuthLoading, refreshSession, login, register, logout }}
+      value={{
+        customer,
+        isAuthLoading,
+        refreshSession,
+        sendOtp,
+        verifyOtp,
+        login,
+        register,
+        logout,
+      }}
     >
       {children}
     </AuthContext.Provider>

@@ -19,6 +19,8 @@ import {
   registerCustomer,
   loginCustomer,
   getCustomerById,
+  findCustomerByPhone,
+  createOtpCustomer,
   updateCustomerAddress,
   computeOrderTotals,
   listOrders,
@@ -142,7 +144,65 @@ app.get("/api/products/:id", async (req, res) => {
   return res.json({ product });
 });
 
-// ---------- Customer Auth ----------
+// ---------- Customer Auth (OTP + Legacy Email/Password) ----------
+const DEMO_OTP = process.env.DEMO_OTP || "123456";
+const otpStore = new Map();
+
+app.post("/api/auth/send-otp", async (req, res) => {
+  const cleanPhone = String(req.body?.phone || "").replace(/\D/g, "").slice(-10);
+  if (cleanPhone.length !== 10) {
+    return res.status(400).json({ error: "Please enter a valid 10-digit mobile number." });
+  }
+
+  const existing = await findCustomerByPhone(cleanPhone);
+  otpStore.set(cleanPhone, {
+    otp: DEMO_OTP,
+    expiresAt: Date.now() + 10 * 60 * 1000,
+  });
+
+  return res.json({
+    ok: true,
+    exists: Boolean(existing),
+    demoOtp: DEMO_OTP,
+    message: `Demo OTP generated: ${DEMO_OTP}`,
+  });
+});
+
+app.post("/api/auth/verify-otp", async (req, res) => {
+  const { phone, otp, name, email } = req.body || {};
+  const cleanPhone = String(phone || "").replace(/\D/g, "").slice(-10);
+  const cleanOtp = String(otp || "").replace(/\D/g, "").trim();
+
+  if (cleanPhone.length !== 10) {
+    return res.status(400).json({ error: "Please enter a valid 10-digit mobile number." });
+  }
+  if (!cleanOtp) {
+    return res.status(400).json({ error: "Please enter the 6-digit OTP." });
+  }
+
+  const entry = otpStore.get(cleanPhone);
+  const isStoredValid = entry && entry.expiresAt > Date.now() && entry.otp === cleanOtp;
+  const isDemoValid = cleanOtp === DEMO_OTP;
+  if (!isStoredValid && !isDemoValid) {
+    return res.status(401).json({ error: "Invalid or expired OTP. Use demo OTP 123456." });
+  }
+
+  otpStore.delete(cleanPhone);
+
+  const { customer, isNew, error } = await createOtpCustomer({
+    name,
+    email,
+    phone: cleanPhone,
+  });
+  if (error || !customer) {
+    return res.status(400).json({ error: error || "Verification failed." });
+  }
+
+  const token = signToken(customer.id, SESSION_SECRET);
+  res.cookie(SESSION_COOKIE, token, cookieOptions(1000 * 60 * 60 * 24 * 30));
+  return res.status(isNew ? 201 : 200).json({ customer, token, isNew });
+});
+
 app.post("/api/auth/register", async (req, res) => {
   const { name, email, phone, password } = req.body || {};
   if (!name || !email || !phone || !password) {

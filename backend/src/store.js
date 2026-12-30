@@ -439,6 +439,70 @@ export async function getCustomerById(id) {
   return found ? toPublicCustomer(found) : null;
 }
 
+export async function findCustomerByPhone(phone) {
+  const cleanPhone = String(phone).replace(/\D/g, "").slice(-10);
+  if (cleanPhone.length !== 10) return null;
+
+  if (hasDatabase) {
+    await ensureDbReady();
+    const { rows } = await pool.query("SELECT * FROM customers WHERE phone = $1 LIMIT 1", [
+      cleanPhone,
+    ]);
+    return rows[0] ? mapCustomerRow(rows[0]) : null;
+  }
+  const customers = await readJson(CUSTOMERS_FILE, []);
+  const found = customers.find((c) => c.phone === cleanPhone);
+  return found ? toPublicCustomer(found) : null;
+}
+
+export async function createOtpCustomer({ name, email, phone }) {
+  const cleanPhone = String(phone).replace(/\D/g, "").slice(-10);
+  if (cleanPhone.length !== 10) {
+    return { error: "Please enter a valid 10-digit mobile number." };
+  }
+
+  const existing = await findCustomerByPhone(cleanPhone);
+  if (existing) return { customer: existing, isNew: false };
+
+  const cleanName = String(name || "").trim();
+  if (cleanName.length < 2) {
+    return { error: "Please enter your full name to create an account." };
+  }
+
+  const rawEmail = String(email || "").trim().toLowerCase();
+  const cleanEmail = rawEmail || `${cleanPhone}@otp.duppati.in`;
+  const id = `cust-${Date.now().toString(36)}`;
+  const passwordHash = hashPassword(crypto.randomBytes(16).toString("hex"));
+
+  if (hasDatabase) {
+    await ensureDbReady();
+    const emailDup = await pool.query("SELECT id FROM customers WHERE email = $1 LIMIT 1", [
+      cleanEmail,
+    ]);
+    const finalEmail =
+      emailDup.rows.length > 0 ? `${cleanPhone}.${Date.now().toString(36)}@otp.duppati.in` : cleanEmail;
+
+    const { rows } = await pool.query(
+      `INSERT INTO customers (id, name, email, phone, password_hash)
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [id, cleanName, finalEmail, cleanPhone, passwordHash]
+    );
+    return { customer: mapCustomerRow(rows[0]), isNew: true };
+  }
+
+  const customers = await readJson(CUSTOMERS_FILE, []);
+  const record = {
+    id,
+    name: cleanName,
+    email: cleanEmail,
+    phone: cleanPhone,
+    passwordHash,
+    createdAt: new Date().toISOString(),
+  };
+  await writeJson(CUSTOMERS_FILE, [record, ...customers]);
+  return { customer: toPublicCustomer(record), isNew: true };
+}
+
 export async function updateCustomerAddress(customerId, addr) {
   if (hasDatabase) {
     await ensureDbReady();
