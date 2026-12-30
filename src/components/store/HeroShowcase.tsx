@@ -170,10 +170,10 @@ export default function HeroShowcase({ activeSlideId, onOrderNow }: HeroShowcase
       onTouchEnd={handleTouchEnd}
       className="relative w-full bg-[#F7F1E8] text-[#29251F] select-none border-b border-[#E5DDD0]"
     >
-      {/* Editorial Lookbook Stage: 100% Unzoomed, Crystal-Clear 21:9 Photography on Mobile & Desktop */}
-      <div className="w-full bg-gradient-to-b from-[#EDE1D1]/70 to-[#F7F1E8] lg:py-3">
-        <div className="max-w-[1140px] mx-auto lg:px-6">
-          <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] lg:aspect-[21/9] overflow-hidden lg:rounded-2xl bg-[#EFE5D7] lg:border lg:border-[#C28A42]/30 lg:shadow-[0_14px_40px_rgba(35,30,25,0.09)]">
+      {/* Editorial Lookbook Stage: 100% Uncropped 21:9 Photography on Mobile & Desktop */}
+      <div className="w-full bg-gradient-to-b from-[#EDE1D1]/70 to-[#F7F1E8] pt-2 pb-1.5 lg:py-3">
+        <div className="max-w-[1140px] mx-auto px-2.5 lg:px-6">
+          <div className="relative w-full aspect-[21/9] overflow-hidden rounded-xl lg:rounded-2xl bg-[#EFE5D7] border border-[#C28A42]/25 lg:border-[#C28A42]/30 shadow-[0_6px_20px_rgba(35,30,25,0.07)] lg:shadow-[0_14px_40px_rgba(35,30,25,0.09)]">
             <AnimatePresence initial={false}>
               <motion.div
                 key={activeSlide.id}
