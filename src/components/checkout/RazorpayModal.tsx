@@ -69,7 +69,10 @@ export default function RazorpayModal() {
     setFormData((prev) => ({
       name: customer.name || prev.name,
       phone: customer.phone || prev.phone,
-      email: customer.email || prev.email,
+      email:
+        customer.email && !customer.email.endsWith("@otp.duppati.in")
+          ? customer.email
+          : prev.email,
       address: customer.address || prev.address,
       city: customer.city || prev.city,
       state: customer.state || prev.state,
