@@ -1,10 +1,11 @@
 "use client";
 
-import React, { Suspense, useState, useMemo, useEffect } from "react";
+import React, { Suspense, useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import {
+  ChevronLeft,
   ChevronRight,
   Heart,
   Star,
@@ -82,6 +83,18 @@ function ProductDetailContent() {
     openCheckout();
   };
 
+  const galleryRef = useRef<HTMLDivElement>(null);
+  const scrollToImage = (index: number) => {
+    const clamped = Math.max(0, Math.min(index, product.images.length - 1));
+    setSelectedImage(clamped);
+    if (galleryRef.current) {
+      galleryRef.current.scrollTo({
+        left: clamped * galleryRef.current.clientWidth,
+        behavior: "smooth",
+      });
+    }
+  };
+
   return (
     <div className="min-h-screen w-full overflow-x-hidden flex flex-col bg-[#F7F1E8] text-[#29251F] pb-32 lg:pb-0 selection:bg-[#541827] selection:text-white">
       <PreviewNoticeBar />
@@ -115,20 +128,36 @@ function ProductDetailContent() {
 
         {/* Split PDP Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-start">
-          {/* Left: Gallery (7 cols on Desktop) */}
+          {/* Left: Horizontal Swipeable Gallery (7 cols on Desktop) */}
           <div className="lg:col-span-7 space-y-3">
             <div className="relative aspect-[4/4.2] sm:aspect-[4/3.6] w-full rounded-2xl overflow-hidden bg-[#EFE5D7] border border-[#E5DDD0]">
-              <Image
-                src={product.images[selectedImage] || product.images[0]}
-                alt={product.name}
-                fill
-                priority
-                sizes="(max-width: 1024px) 100vw, 58vw"
-                className={`object-cover ${product.imagePosition || "object-center"}`}
-              />
+              <div
+                ref={galleryRef}
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  if (el.clientWidth > 0) {
+                    const idx = Math.round(el.scrollLeft / el.clientWidth);
+                    if (idx !== selectedImage) setSelectedImage(idx);
+                  }
+                }}
+                className="flex w-full h-full overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar"
+              >
+                {product.images.map((img, i) => (
+                  <div key={img + i} className="relative w-full h-full shrink-0 snap-center">
+                    <Image
+                      src={img}
+                      alt={`${product.name} - photo ${i + 1}`}
+                      fill
+                      priority={i === 0}
+                      sizes="(max-width: 1024px) 100vw, 58vw"
+                      className={`object-cover ${product.imagePosition || "object-center"}`}
+                    />
+                  </div>
+                ))}
+              </div>
 
               {product.badge && (
-                <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/92 backdrop-blur-md text-[#541827] text-[10px] uppercase tracking-wider font-bold border border-[#C28A42]/40">
+                <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/92 backdrop-blur-md text-[#541827] text-[10px] uppercase tracking-wider font-bold border border-[#C28A42]/40 pointer-events-none">
                   {product.badge}
                 </span>
               )}
@@ -145,15 +174,52 @@ function ProductDetailContent() {
               >
                 <Heart className={`w-4 h-4 ${wishlisted ? "fill-white" : ""}`} />
               </button>
+
+              {product.images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => scrollToImage(selectedImage - 1)}
+                    disabled={selectedImage === 0}
+                    aria-label="Previous image"
+                    className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-[#29251F] items-center justify-center shadow-sm border border-[#E5DDD0] disabled:opacity-30 cursor-pointer transition"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollToImage(selectedImage + 1)}
+                    disabled={selectedImage === product.images.length - 1}
+                    aria-label="Next image"
+                    className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 hover:bg-white text-[#29251F] items-center justify-center shadow-sm border border-[#E5DDD0] disabled:opacity-30 cursor-pointer transition"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+
+                  <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-xs">
+                    {product.images.map((_, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => scrollToImage(i)}
+                        aria-label={`View image ${i + 1}`}
+                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                          selectedImage === i ? "w-4 bg-white" : "w-1.5 bg-white/55"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
 
             {product.images.length > 1 && (
-              <div className="flex items-center gap-3 overflow-x-auto no-scrollbar">
+              <div className="flex items-center gap-3 overflow-x-auto no-scrollbar pb-1">
                 {product.images.map((img, i) => (
                   <button
                     key={img + i}
                     type="button"
-                    onClick={() => setSelectedImage(i)}
+                    onClick={() => scrollToImage(i)}
                     className={`relative w-20 h-20 rounded-xl overflow-hidden border-2 transition shrink-0 cursor-pointer ${
                       selectedImage === i
                         ? "border-[#541827] shadow-xs"

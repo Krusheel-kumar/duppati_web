@@ -206,6 +206,12 @@ export default function ProductShowcaseSection({
                     >
                       <Heart className={`w-3.5 h-3.5 ${wishlisted ? "fill-white" : "stroke-[1.8]"}`} />
                     </button>
+
+                    {product.images.length > 1 && (
+                      <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/55 text-white text-[9px] font-medium tracking-wide">
+                        +{product.images.length - 1} photos
+                      </span>
+                    )}
                   </Link>
 
                   {/* Clean Editorial Typography Below Image */}

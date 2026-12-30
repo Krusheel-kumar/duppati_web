@@ -232,20 +232,26 @@ export default function AdminDashboardPage() {
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
     setUploading(true);
     setFormError(null);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await apiFetch("/api/admin/upload", { method: "POST", body: fd }, "admin");
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !data.url) {
-        setFormError(data.error || "Upload failed");
-        return;
+      const uploadedUrls: string[] = [];
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await apiFetch("/api/admin/upload", { method: "POST", body: fd }, "admin");
+        const data = (await res.json()) as { url?: string; error?: string };
+        if (!res.ok || !data.url) {
+          setFormError(data.error || `Upload failed for ${file.name}`);
+          break;
+        }
+        uploadedUrls.push(data.url);
       }
-      setForm((prev) => ({ ...prev, images: [...prev.images, data.url!] }));
+      if (uploadedUrls.length > 0) {
+        setForm((prev) => ({ ...prev, images: [...prev.images, ...uploadedUrls] }));
+      }
     } catch {
       setFormError("Image upload failed");
     } finally {
@@ -902,7 +908,7 @@ export default function AdminDashboardPage() {
               <div className="p-4 rounded-xl bg-white border border-[#E5DDD0] space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="text-[11px] uppercase tracking-wider font-semibold text-[#736B63]">
-                    Product Images
+                    Product Images ({form.images.length})
                   </label>
                   <label className="px-3 py-1.5 rounded-full bg-[#541827] text-white text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#41111d]">
                     {uploading ? (
@@ -910,9 +916,10 @@ export default function AdminDashboardPage() {
                     ) : (
                       <Upload className="w-3.5 h-3.5" />
                     )}
-                    <span>{uploading ? "Uploading..." : "Upload Image"}</span>
+                    <span>{uploading ? "Uploading..." : "Upload Images"}</span>
                     <input
                       type="file"
+                      multiple
                       accept="image/png,image/jpeg,image/webp,image/avif"
                       onChange={handleImageUpload}
                       className="hidden"
@@ -945,13 +952,32 @@ export default function AdminDashboardPage() {
                 </div>
 
                 {form.images.length > 0 && (
-                  <div className="flex flex-wrap gap-2.5 pt-1">
+                  <div className="flex flex-wrap gap-3 pt-1">
                     {form.images.map((img, i) => (
                       <div
                         key={img + i}
-                        className="relative w-16 h-20 rounded-lg overflow-hidden border border-[#E5DDD0] group"
+                        className="relative w-20 h-24 rounded-lg overflow-hidden border border-[#E5DDD0] group bg-[#FAF6F0]"
                       >
-                        <Image src={img} alt="" fill sizes="64px" className="object-cover" />
+                        <Image src={img} alt="" fill sizes="80px" className="object-cover" />
+                        {i === 0 ? (
+                          <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-[#541827] text-white text-[9px] font-semibold uppercase tracking-wider">
+                            Cover
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm((prev) => {
+                                const next = [...prev.images];
+                                const [picked] = next.splice(i, 1);
+                                return { ...prev, images: [picked, ...next] };
+                              })
+                            }
+                            className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/70 text-white text-[9px] font-medium hover:bg-[#541827] cursor-pointer"
+                          >
+                            Set Cover
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() =>
