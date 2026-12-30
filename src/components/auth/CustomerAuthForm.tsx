@@ -48,6 +48,7 @@ export default function CustomerAuthForm({
   const [isExistingUser, setIsExistingUser] = useState(false);
   const [widgetReady, setWidgetReady] = useState(false);
   const [usedMsg91, setUsedMsg91] = useState(false);
+  const [msg91Note, setMsg91Note] = useState<string | null>(null);
   const [demoOtpHint, setDemoOtpHint] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +65,20 @@ export default function CustomerAuthForm({
       tokenAuth: MSG91_TOKEN_AUTH,
       exposeMethods: true,
       success: () => {},
-      failure: () => {},
+      failure: (err: unknown) => {
+        const msg =
+          typeof err === "string"
+            ? err
+            : String((err as Record<string, unknown>)?.message || JSON.stringify(err));
+        setMsg91Note(`MSG91 init: ${msg}`);
+      },
+    };
+
+    const initWidget = () => {
+      if (typeof window.initSendOTP === "function") {
+        window.initSendOTP(configuration);
+        setWidgetReady(true);
+      }
     };
 
     const urls = [
@@ -79,8 +93,9 @@ export default function CustomerAuthForm({
       );
       if (existing) {
         if (typeof window.initSendOTP === "function") {
-          window.initSendOTP(configuration);
-          setWidgetReady(true);
+          initWidget();
+        } else {
+          existing.addEventListener("load", initWidget, { once: true });
         }
         return;
       }
@@ -88,12 +103,7 @@ export default function CustomerAuthForm({
       const s = document.createElement("script");
       s.src = urls[idx];
       s.async = true;
-      s.onload = () => {
-        if (typeof window.initSendOTP === "function") {
-          window.initSendOTP(configuration);
-          setWidgetReady(true);
-        }
-      };
+      s.onload = initWidget;
       s.onerror = () => {
         idx++;
         if (idx < urls.length) attempt();
@@ -122,24 +132,32 @@ export default function CustomerAuthForm({
       }
       setIsExistingUser(Boolean(backendRes.exists));
 
-      if (widgetReady && typeof window.sendOtp === "function") {
-        const sentViaMsg91 = await new Promise<boolean>((resolve) => {
-          window.sendOtp!(
+      const sendFn = window.sendOtp;
+      if (typeof sendFn === "function") {
+        const result = await new Promise<{ ok: boolean; errMsg?: string }>((resolve) => {
+          sendFn(
             `91${cleanPhone}`,
-            () => resolve(true),
+            () => resolve({ ok: true }),
             (err) => {
-              console.warn("MSG91 sendOtp fallback:", err);
-              resolve(false);
+              const msg =
+                typeof err === "string"
+                  ? err
+                  : String((err as Record<string, unknown>)?.message || JSON.stringify(err));
+              resolve({ ok: false, errMsg: msg });
             }
           );
         });
 
-        if (sentViaMsg91) {
+        if (result.ok) {
           setUsedMsg91(true);
+          setMsg91Note(null);
           setDemoOtpHint(null);
           setStep("otp");
           return;
         }
+        setMsg91Note(`MSG91 SMS note: ${result.errMsg || "Unable to send SMS"}`);
+      } else {
+        setMsg91Note("MSG91 widget still loading — using Demo OTP.");
       }
 
       setUsedMsg91(false);
@@ -324,17 +342,24 @@ export default function CustomerAuthForm({
             </div>
           ) : (
             demoOtpHint && (
-              <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between gap-2 text-xs text-amber-900">
-                <span>
-                  Demo Mode OTP: <strong className="font-mono tracking-wider">{demoOtpHint}</strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setOtp(demoOtpHint)}
-                  className="px-2.5 py-1 rounded-full bg-amber-900 text-white text-[10px] font-semibold uppercase tracking-wider cursor-pointer hover:bg-amber-800"
-                >
-                  Auto-fill
-                </button>
+              <div className="space-y-2">
+                {msg91Note && (
+                  <div className="p-2 rounded-lg bg-stone-100 border border-[#E5DDD0] text-[11px] text-[#736B63]">
+                    {msg91Note}
+                  </div>
+                )}
+                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between gap-2 text-xs text-amber-900">
+                  <span>
+                    Demo Mode OTP: <strong className="font-mono tracking-wider">{demoOtpHint}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setOtp(demoOtpHint)}
+                    className="px-2.5 py-1 rounded-full bg-amber-900 text-white text-[10px] font-semibold uppercase tracking-wider cursor-pointer hover:bg-amber-800"
+                  >
+                    Auto-fill
+                  </button>
+                </div>
               </div>
             )
           )}
