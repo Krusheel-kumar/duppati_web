@@ -1,8 +1,32 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ArrowRight, KeyRound, Loader2, Phone, Sparkles } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+
+declare global {
+  interface Window {
+    initSendOTP?: (config: Record<string, unknown>) => void;
+    sendOtp?: (
+      identifier: string,
+      success?: (data: unknown) => void,
+      failure?: (error: unknown) => void
+    ) => void;
+    verifyOtp?: (
+      otp: number | string,
+      success?: (data: unknown) => void,
+      failure?: (error: unknown) => void
+    ) => void;
+    retryOtp?: (
+      channel: string | null,
+      success?: (data: unknown) => void,
+      failure?: (error: unknown) => void
+    ) => void;
+  }
+}
+
+const MSG91_WIDGET_ID = "366c44657458383538383734";
+const MSG91_TOKEN_AUTH = "557539TuXucx79zKgA6b3494cbP1";
 
 interface CustomerAuthFormProps {
   onSuccess?: () => void;
@@ -22,9 +46,63 @@ export default function CustomerAuthForm({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [isExistingUser, setIsExistingUser] = useState(false);
+  const [widgetReady, setWidgetReady] = useState(false);
+  const [usedMsg91, setUsedMsg91] = useState(false);
   const [demoOtpHint, setDemoOtpHint] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (typeof window.initSendOTP === "function" && typeof window.sendOtp === "function") {
+      setWidgetReady(true);
+      return;
+    }
+
+    const configuration = {
+      widgetId: MSG91_WIDGET_ID,
+      tokenAuth: MSG91_TOKEN_AUTH,
+      exposeMethods: true,
+      success: () => {},
+      failure: () => {},
+    };
+
+    const urls = [
+      "https://verify.msg91.com/otp-provider.js",
+      "https://verify.phone91.com/otp-provider.js",
+    ];
+    let idx = 0;
+
+    function attempt() {
+      const existing = document.querySelector<HTMLScriptElement>(
+        `script[src="${urls[idx]}"]`
+      );
+      if (existing) {
+        if (typeof window.initSendOTP === "function") {
+          window.initSendOTP(configuration);
+          setWidgetReady(true);
+        }
+        return;
+      }
+
+      const s = document.createElement("script");
+      s.src = urls[idx];
+      s.async = true;
+      s.onload = () => {
+        if (typeof window.initSendOTP === "function") {
+          window.initSendOTP(configuration);
+          setWidgetReady(true);
+        }
+      };
+      s.onerror = () => {
+        idx++;
+        if (idx < urls.length) attempt();
+      };
+      document.head.appendChild(s);
+    }
+
+    attempt();
+  }, []);
 
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,13 +115,35 @@ export default function CustomerAuthForm({
     setLoading(true);
     setError(null);
     try {
-      const res = await sendOtp(cleanPhone);
-      if (!res.ok) {
-        setError(res.error || "Failed to send OTP.");
+      const backendRes = await sendOtp(cleanPhone);
+      if (!backendRes.ok) {
+        setError(backendRes.error || "Failed to initiate OTP.");
         return;
       }
-      setIsExistingUser(Boolean(res.exists));
-      setDemoOtpHint(res.demoOtp || "123456");
+      setIsExistingUser(Boolean(backendRes.exists));
+
+      if (widgetReady && typeof window.sendOtp === "function") {
+        const sentViaMsg91 = await new Promise<boolean>((resolve) => {
+          window.sendOtp!(
+            `91${cleanPhone}`,
+            () => resolve(true),
+            (err) => {
+              console.warn("MSG91 sendOtp fallback:", err);
+              resolve(false);
+            }
+          );
+        });
+
+        if (sentViaMsg91) {
+          setUsedMsg91(true);
+          setDemoOtpHint(null);
+          setStep("otp");
+          return;
+        }
+      }
+
+      setUsedMsg91(false);
+      setDemoOtpHint(backendRes.demoOtp || "123456");
       setStep("otp");
     } finally {
       setLoading(false);
@@ -56,7 +156,7 @@ export default function CustomerAuthForm({
     const cleanOtp = otp.replace(/\D/g, "");
 
     if (cleanOtp.length < 4) {
-      setError("Please enter the 6-digit OTP.");
+      setError("Please enter the OTP sent to your mobile.");
       return;
     }
     if (!isExistingUser && name.trim().length < 2) {
@@ -67,9 +167,44 @@ export default function CustomerAuthForm({
     setLoading(true);
     setError(null);
     try {
+      let msg91AccessToken: string | undefined;
+
+      if (usedMsg91 && typeof window.verifyOtp === "function") {
+        const verified = await new Promise<{ ok: boolean; token?: string; errMsg?: string }>(
+          (resolve) => {
+            window.verifyOtp!(
+              cleanOtp,
+              (data) => {
+                const d = data as Record<string, unknown> | string;
+                const token =
+                  typeof d === "string"
+                    ? d
+                    : String(d?.message || d?.token || d?.accessToken || "verified");
+                resolve({ ok: true, token });
+              },
+              (err) => {
+                const eObj = err as Record<string, unknown> | string;
+                const msg =
+                  typeof eObj === "string"
+                    ? eObj
+                    : String(eObj?.message || "Invalid OTP. Please try again.");
+                resolve({ ok: false, errMsg: msg });
+              }
+            );
+          }
+        );
+
+        if (!verified.ok) {
+          setError(verified.errMsg || "Invalid OTP. Please check and try again.");
+          return;
+        }
+        msg91AccessToken = verified.token;
+      }
+
       const res = await verifyOtp({
         phone: cleanPhone,
         otp: cleanOtp,
+        msg91AccessToken,
         name: isExistingUser ? undefined : name.trim(),
         email: isExistingUser ? undefined : email.trim() || undefined,
       });
@@ -80,6 +215,17 @@ export default function CustomerAuthForm({
       onSuccess?.();
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResend = () => {
+    if (usedMsg91 && typeof window.retryOtp === "function") {
+      setError(null);
+      window.retryOtp(
+        null,
+        () => {},
+        () => setError("Could not resend OTP right now.")
+      );
     }
   };
 
@@ -129,7 +275,7 @@ export default function CustomerAuthForm({
               />
             </div>
             <p className="text-[11px] text-[#736B63] mt-1.5">
-              Quick OTP login — no password required.
+              Instant SMS OTP verification — no password required.
             </p>
           </div>
 
@@ -165,19 +311,32 @@ export default function CustomerAuthForm({
             </button>
           </div>
 
-          {demoOtpHint && (
-            <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between gap-2 text-xs text-amber-900">
-              <span>
-                Demo Mode OTP: <strong className="font-mono tracking-wider">{demoOtpHint}</strong>
-              </span>
+          {usedMsg91 ? (
+            <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs text-emerald-900">
+              <span>SMS OTP sent to +91 {phone}</span>
               <button
                 type="button"
-                onClick={() => setOtp(demoOtpHint)}
-                className="px-2.5 py-1 rounded-full bg-amber-900 text-white text-[10px] font-semibold uppercase tracking-wider cursor-pointer hover:bg-amber-800"
+                onClick={handleResend}
+                className="font-semibold text-[#541827] hover:underline cursor-pointer"
               >
-                Auto-fill
+                Resend
               </button>
             </div>
+          ) : (
+            demoOtpHint && (
+              <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between gap-2 text-xs text-amber-900">
+                <span>
+                  Demo Mode OTP: <strong className="font-mono tracking-wider">{demoOtpHint}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setOtp(demoOtpHint)}
+                  className="px-2.5 py-1 rounded-full bg-amber-900 text-white text-[10px] font-semibold uppercase tracking-wider cursor-pointer hover:bg-amber-800"
+                >
+                  Auto-fill
+                </button>
+              </div>
+            )
           )}
 
           {!isExistingUser && (
@@ -212,7 +371,7 @@ export default function CustomerAuthForm({
 
           <div>
             <label className="block text-[10px] uppercase tracking-wider font-semibold text-[#736B63] mb-1">
-              6-Digit OTP *
+              OTP Code *
             </label>
             <div className="flex items-center rounded-lg bg-[#FAF6F0] border border-[#E5DDD0] px-3 py-2.5 focus-within:border-[#541827]">
               <KeyRound className="w-4 h-4 text-[#736B63] mr-2 shrink-0" />
@@ -223,7 +382,7 @@ export default function CustomerAuthForm({
                 required
                 value={otp}
                 onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                placeholder="Enter 6-digit OTP"
+                placeholder="Enter OTP"
                 className="flex-1 min-w-0 bg-transparent text-sm tracking-[0.25em] font-mono focus:outline-none"
               />
             </div>

@@ -14,6 +14,7 @@ interface AuthContextType {
   verifyOtp: (input: {
     phone: string;
     otp: string;
+    msg91AccessToken?: string;
     name?: string;
     email?: string;
   }) => Promise<{ ok: boolean; error?: string }>;
@@ -72,6 +73,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const verifyOtp = async (input: {
     phone: string;
     otp: string;
+    msg91AccessToken?: string;
     name?: string;
     email?: string;
   }) => {

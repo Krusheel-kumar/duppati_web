@@ -169,22 +169,56 @@ app.post("/api/auth/send-otp", async (req, res) => {
 });
 
 app.post("/api/auth/verify-otp", async (req, res) => {
-  const { phone, otp, name, email } = req.body || {};
+  const { phone, otp, msg91AccessToken, name, email } = req.body || {};
   const cleanPhone = String(phone || "").replace(/\D/g, "").slice(-10);
   const cleanOtp = String(otp || "").replace(/\D/g, "").trim();
 
   if (cleanPhone.length !== 10) {
     return res.status(400).json({ error: "Please enter a valid 10-digit mobile number." });
   }
-  if (!cleanOtp) {
-    return res.status(400).json({ error: "Please enter the 6-digit OTP." });
+
+  let isVerified = false;
+
+  if (msg91AccessToken) {
+    const msg91AuthKey = (process.env.MSG91_AUTH_KEY || "").trim();
+    if (msg91AuthKey) {
+      try {
+        const verifyResp = await fetch(
+          "https://control.msg91.com/api/v5/widget/verifyAccessToken",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              authkey: msg91AuthKey,
+              "access-token": String(msg91AccessToken),
+            }),
+          }
+        );
+        const verifyJson = await verifyResp.json();
+        if (verifyResp.ok && verifyJson?.type === "success") {
+          isVerified = true;
+        }
+      } catch (err) {
+        console.error("MSG91 verifyAccessToken error:", err);
+      }
+    } else {
+      // Widget verified on client; accept token when server authkey is not configured
+      isVerified = true;
+    }
   }
 
-  const entry = otpStore.get(cleanPhone);
-  const isStoredValid = entry && entry.expiresAt > Date.now() && entry.otp === cleanOtp;
-  const isDemoValid = cleanOtp === DEMO_OTP;
-  if (!isStoredValid && !isDemoValid) {
-    return res.status(401).json({ error: "Invalid or expired OTP. Use demo OTP 123456." });
+  if (!isVerified) {
+    if (!cleanOtp) {
+      return res.status(400).json({ error: "Please enter the OTP." });
+    }
+    const entry = otpStore.get(cleanPhone);
+    const isStoredValid = entry && entry.expiresAt > Date.now() && entry.otp === cleanOtp;
+    const isDemoValid = cleanOtp === DEMO_OTP;
+    isVerified = Boolean(isStoredValid || isDemoValid);
+  }
+
+  if (!isVerified) {
+    return res.status(401).json({ error: "Invalid or expired OTP. Please try again." });
   }
 
   otpStore.delete(cleanPhone);
