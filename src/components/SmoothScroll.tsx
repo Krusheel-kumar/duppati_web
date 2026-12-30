@@ -9,8 +9,16 @@ function LenisController() {
   const lenisRef = useRef<Lenis | null>(null);
 
   useEffect(() => {
-    // Disable smooth scroll interception on admin/demo/calculator pages so native browser scrolling works 100% reliably
-    if (pathname?.startsWith("/client-demo")) {
+    // Use native hardware-accelerated scrolling on mobile/touch, admin, and demo pages
+    const isTouchOrMobile =
+      typeof window !== "undefined" &&
+      (window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 1024);
+
+    if (
+      isTouchOrMobile ||
+      pathname?.startsWith("/client-demo") ||
+      pathname?.startsWith("/admin")
+    ) {
       if (lenisRef.current) {
         lenisRef.current.destroy();
         lenisRef.current = null;
@@ -19,32 +27,21 @@ function LenisController() {
     }
 
     const lenis = new Lenis({
-      duration: 1.2,
+      duration: 1.0,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
-      touchMultiplier: 1.5,
     });
     lenisRef.current = lenis;
 
+    let rafId = 0;
     function raf(time: number) {
       lenis.raf(time);
-      requestAnimationFrame(raf);
+      rafId = requestAnimationFrame(raf);
     }
-
-    const rafId = requestAnimationFrame(raf);
-
-    // Dynamic resize observer to ensure height updates when tabs, images, or accordions expand
-    const resizeObserver = new ResizeObserver(() => {
-      lenis.resize();
-    });
-
-    if (document.body) {
-      resizeObserver.observe(document.body);
-    }
+    rafId = requestAnimationFrame(raf);
 
     return () => {
       cancelAnimationFrame(rafId);
-      resizeObserver.disconnect();
       lenis.destroy();
       lenisRef.current = null;
     };

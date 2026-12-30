@@ -255,6 +255,7 @@ export default function RazorpayModal() {
   };
 
   const handleClose = () => {
+    setIsProcessing(false);
     setIsSuccess(false);
     setCheckoutError(null);
     closeCheckout();
@@ -262,15 +263,19 @@ export default function RazorpayModal() {
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto">
+      <div
+        data-lenis-prevent="true"
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 sm:backdrop-blur-xs"
+      >
         <motion.div
-          initial={{ opacity: 0, scale: 0.96, y: 15 }}
+          initial={{ opacity: 0, scale: 0.98, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.96, y: 15 }}
-          className="relative w-full max-w-2xl bg-white rounded-md shadow-2xl overflow-hidden border border-[#E5DDD0] my-auto"
+          exit={{ opacity: 0, scale: 0.98, y: 20 }}
+          transition={{ duration: 0.2 }}
+          className="relative w-full max-w-2xl bg-white rounded-t-2xl sm:rounded-md shadow-2xl overflow-hidden border border-[#E5DDD0] max-h-[92dvh] flex flex-col"
         >
           {!customer && !isSuccess ? (
-            <div className="p-5 sm:p-8 bg-[#FAF6F0] space-y-4">
+            <div className="p-5 sm:p-8 bg-[#FAF6F0] space-y-4 overflow-y-auto overscroll-contain">
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-[10px] uppercase tracking-[0.2em] font-semibold text-[#C28A42]">
@@ -295,7 +300,15 @@ export default function RazorpayModal() {
             </div>
           ) : isSuccess ? (
             /* Success confirmation */
-            <div className="p-8 sm:p-12 text-center flex flex-col items-center">
+            <div className="p-6 sm:p-12 text-center flex flex-col items-center overflow-y-auto overscroll-contain relative">
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label="Close order confirmation"
+                className="absolute top-3 right-3 p-2 rounded-full text-stone-500 hover:bg-stone-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
               <div className="w-14 h-14 rounded-full bg-[#FAF6F0] border border-[#C28A42] flex items-center justify-center text-[#541827] mb-4">
                 <CheckCircle className="w-8 h-8" />
               </div>
@@ -338,41 +351,58 @@ export default function RazorpayModal() {
             </div>
           ) : (
             /* Checkout screen */
-            <div>
+            <div className="flex flex-col flex-1 min-h-0">
               {/* Header */}
-              <div className="bg-[#541827] text-white px-6 py-4 flex items-center justify-between border-b border-[#43121e]">
-                <div className="flex items-center gap-3">
+              <div className="bg-[#541827] text-white px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-2 border-b border-[#43121e] shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <img
                     src="/assets/duppati_logo_clean.png"
                     alt="DUPPATI"
-                    className="h-8 sm:h-9 w-auto object-contain bg-white/95 p-1 rounded-sm"
+                    className="h-8 sm:h-9 w-auto object-contain bg-white/95 p-1 rounded-sm shrink-0"
                   />
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-serif text-sm font-medium tracking-wide">Razorpay Gateway</span>
-                      <span className="text-[9px] bg-white/20 px-1.5 py-0.5 rounded-xs font-mono">
+                      <span className="font-serif text-sm font-medium tracking-wide truncate">
+                        Razorpay Gateway
+                      </span>
+                      <span className="text-[9px] bg-white/20 px-1.5 py-0.5 rounded-xs font-mono shrink-0">
                         SECURE
                       </span>
                     </div>
-                    <p className="text-[10px] text-stone-300 flex items-center gap-1 font-light">
-                      <Lock className="w-3 h-3 text-[#C28A42]" />
-                      256-Bit SSL Encrypted & RBI Compliant
+                    <p className="text-[10px] text-stone-300 flex items-center gap-1 font-light truncate">
+                      <Lock className="w-3 h-3 text-[#C28A42] shrink-0" />
+                      256-Bit SSL Encrypted
                     </p>
                   </div>
                 </div>
 
-                <div className="text-right">
-                  <p className="text-[10px] text-stone-300 uppercase tracking-wider font-light">Total</p>
-                  <p className="text-base font-bold font-mono">₹{total.toLocaleString("en-IN")}</p>
+                <div className="flex items-center gap-3 shrink-0">
+                  <div className="text-right">
+                    <p className="text-[10px] text-stone-300 uppercase tracking-wider font-light">
+                      Total
+                    </p>
+                    <p className="text-sm sm:text-base font-bold font-mono">
+                      ₹{total.toLocaleString("en-IN")}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleClose}
+                    aria-label="Close checkout"
+                    className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
 
-              <form onSubmit={handlePay} className="p-6 max-h-[78vh] overflow-y-auto">
-                {checkoutError && (
-                  <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
-                    {checkoutError}
-                  </div>
-                )}
+              <form onSubmit={handlePay} className="flex flex-col flex-1 min-h-0">
+                <div className="p-4 sm:p-6 flex-1 overflow-y-auto overscroll-contain">
+                  {checkoutError && (
+                    <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+                      {checkoutError}
+                    </div>
+                  )}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {/* Delivery details */}
                   <div>
@@ -654,12 +684,14 @@ export default function RazorpayModal() {
                   </div>
                 </div>
 
-                {/* Submit footer */}
-                <div className="mt-6 pt-4 border-t border-[#E5DDD0] flex items-center justify-between">
+                </div>
+
+                {/* Sticky Submit footer */}
+                <div className="px-4 sm:px-6 py-3.5 border-t border-[#E5DDD0] bg-white flex items-center justify-between gap-3 shrink-0">
                   <button
                     type="button"
-                    onClick={closeCheckout}
-                    className="text-xs text-stone-500 hover:text-stone-800 font-medium"
+                    onClick={handleClose}
+                    className="text-xs text-stone-600 hover:text-stone-900 font-medium px-2 py-2 cursor-pointer"
                   >
                     Back to Bag
                   </button>
@@ -667,12 +699,12 @@ export default function RazorpayModal() {
                   <button
                     type="submit"
                     disabled={isProcessing}
-                    className="px-8 py-3 rounded-sm bg-[#541827] hover:bg-[#43121e] text-white font-medium text-xs uppercase tracking-wider flex items-center gap-2 shadow-xs transition disabled:opacity-60"
+                    className="px-6 sm:px-8 py-3 rounded-sm bg-[#541827] hover:bg-[#43121e] text-white font-medium text-xs uppercase tracking-wider flex items-center gap-2 shadow-xs transition disabled:opacity-60 cursor-pointer"
                   >
                     {isProcessing ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin text-[#C28A42]" />
-                        <span>Verifying with Razorpay...</span>
+                        <span>Processing...</span>
                       </>
                     ) : (
                       <>
@@ -685,14 +717,6 @@ export default function RazorpayModal() {
               </form>
             </div>
           )}
-
-          {/* Close button */}
-          <button
-            onClick={handleClose}
-            className="absolute top-3 right-3 text-white/80 hover:text-white p-1 transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
         </motion.div>
       </div>
     </AnimatePresence>
