@@ -73,20 +73,20 @@ export default function ProductShowcaseSection({
     >
       <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-10">
         {/* Header + Sort */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5 sm:mb-7">
-          <div className="space-y-1.5">
+        <div className="flex flex-row items-end justify-between gap-3 mb-4 sm:mb-6">
+          <div className="space-y-1.5 min-w-0">
             <div className="w-8 h-[1.5px] bg-[#C28A42]" />
-            <h2 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-[#29251F]">
+            <h2 className="font-serif text-xl sm:text-3xl lg:text-4xl font-normal text-[#29251F] truncate">
               {activeTabLabel}{" "}
-              <span className="text-sm sm:text-base font-sans text-[#736B63] font-normal">
+              <span className="text-xs sm:text-base font-sans text-[#736B63] font-normal">
                 ({filteredProducts.length})
               </span>
             </h2>
           </div>
 
           {/* Sort Dropdown */}
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            <SlidersHorizontal className="w-3.5 h-3.5 text-[#736B63]" />
+          <div className="flex items-center gap-1.5 shrink-0">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#736B63] hidden sm:block" />
             <label htmlFor="store-sort" className="sr-only">
               Sort products
             </label>
@@ -96,7 +96,7 @@ export default function ProductShowcaseSection({
               onChange={(e) =>
                 setSortBy(e.target.value as "featured" | "price-asc" | "price-desc" | "rating")
               }
-              className="px-3 py-1.5 rounded-full bg-white border border-[#E5DDD0] text-xs text-[#29251F] focus:outline-none focus:border-[#541827] cursor-pointer"
+              className="px-3 py-1.5 rounded-full bg-white border border-[#E5DDD0] text-[11px] sm:text-xs font-medium text-[#29251F] focus:outline-none focus:border-[#541827] cursor-pointer shadow-2xs"
             >
               <option value="featured">Featured</option>
               <option value="price-asc">Price: Low to High</option>
@@ -159,13 +159,13 @@ export default function ProductShowcaseSection({
                   onMouseEnter={() => setHoveredId(product.id)}
                   onMouseLeave={() => setHoveredId(null)}
                   onClick={() => onQuickBuy(product)}
-                  className="group flex flex-col cursor-pointer"
+                  className="group flex flex-col bg-white rounded-2xl p-2 sm:p-2.5 border border-[#E5DDD0]/85 shadow-[0_2px_10px_rgba(35,30,25,0.03)] hover:shadow-[0_12px_28px_rgba(35,30,25,0.08)] transition-shadow cursor-pointer"
                 >
                   {/* Clean Editorial Image Frame */}
                   <Link
                     href={`/store/products/${product.id}`}
                     onClick={(e) => e.stopPropagation()}
-                    className="relative aspect-[3/3.8] sm:aspect-[4/4.6] w-full overflow-hidden rounded-lg bg-[#EFE5D7] block"
+                    className="relative aspect-[3/3.6] sm:aspect-[4/4.5] w-full overflow-hidden rounded-xl bg-[#EFE5D7] block"
                   >
                     <Image
                       src={
@@ -205,14 +205,14 @@ export default function ProductShowcaseSection({
                     </button>
 
                     {product.images.length > 1 && (
-                      <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/55 text-white text-[9px] font-medium tracking-wide">
-                        +{product.images.length - 1} photos
+                      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-xs text-white text-[9px] font-medium tracking-wide">
+                        {product.images.length} photos
                       </span>
                     )}
                   </Link>
 
                   {/* Clean Editorial Typography Below Image */}
-                  <div className="pt-3 flex-1 flex flex-col justify-between gap-2.5">
+                  <div className="pt-2.5 px-0.5 pb-0.5 flex-1 flex flex-col justify-between gap-2">
                     <div>
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-[9px] sm:text-[10px] uppercase tracking-[0.18em] text-[#C28A42] font-semibold truncate">
@@ -231,39 +231,48 @@ export default function ProductShowcaseSection({
                       <p className="text-[11px] text-[#736B63] mt-0.5 truncate">{product.fabric}</p>
                     </div>
 
-                    {/* Price + Color Swatches */}
-                    <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-sm sm:text-[15px] font-semibold text-[#29251F]">
+                    {/* Price + Discount + Color Swatches */}
+                    <div className="flex items-center justify-between gap-1.5 pt-0.5">
+                      <div className="flex items-baseline gap-1.5 flex-wrap">
+                        <span className="text-sm sm:text-[15px] font-bold text-[#29251F]">
                           ₹{product.price.toLocaleString("en-IN")}
                         </span>
                         {product.originalPrice > product.price && (
-                          <span className="text-[10px] sm:text-xs text-stone-400 line-through">
-                            ₹{product.originalPrice.toLocaleString("en-IN")}
-                          </span>
+                          <>
+                            <span className="text-[10px] sm:text-xs text-stone-400 line-through">
+                              ₹{product.originalPrice.toLocaleString("en-IN")}
+                            </span>
+                            <span className="text-[9px] sm:text-[10px] font-semibold text-emerald-700">
+                              {Math.round(
+                                ((product.originalPrice - product.price) / product.originalPrice) *
+                                  100
+                              )}
+                              % OFF
+                            </span>
+                          </>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1.5">
-                        {product.colors.map((c) => (
+                      <div className="flex items-center gap-1 shrink-0">
+                        {product.colors.slice(0, 3).map((c) => (
                           <span
                             key={c.name}
                             title={c.name}
-                            className="w-3 h-3 rounded-full ring-1 ring-black/15 ring-offset-1 ring-offset-[#FAF6F0]"
+                            className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full ring-1 ring-black/15 ring-offset-1 ring-offset-white"
                             style={{ backgroundColor: c.hex }}
                           />
                         ))}
                       </div>
                     </div>
 
-                    {/* Always-Visible Architectural Add to Bag CTA (Desktop & Mobile) */}
+                    {/* Primary Add to Bag CTA */}
                     <button
                       type="button"
                       onClick={(e) => handleQuickAdd(e, product)}
-                      className={`w-full py-2.5 rounded-md border text-[10px] sm:text-[11px] uppercase tracking-[0.18em] font-semibold flex items-center justify-center gap-1.5 transition-all duration-200 active:scale-[0.98] cursor-pointer ${
+                      className={`w-full py-2.5 rounded-xl text-[10px] sm:text-[11px] uppercase tracking-[0.16em] font-semibold flex items-center justify-center gap-1.5 transition-all duration-200 active:scale-[0.98] cursor-pointer ${
                         isJustAdded
-                          ? "bg-emerald-700 border-emerald-700 text-white"
-                          : "bg-white/80 border-[#541827]/30 text-[#541827] hover:bg-[#541827] hover:border-[#541827] hover:text-white shadow-2xs"
+                          ? "bg-emerald-700 text-white"
+                          : "bg-[#541827] hover:bg-[#41111d] text-white shadow-2xs"
                       }`}
                     >
                       {isJustAdded ? (
