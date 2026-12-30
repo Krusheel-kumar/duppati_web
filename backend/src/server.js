@@ -314,8 +314,8 @@ app.post("/api/orders", async (req, res) => {
 
 // ---------- Razorpay Payments ----------
 function getRazorpayClient() {
-  const key_id = process.env.RAZORPAY_KEY_ID;
-  const key_secret = process.env.RAZORPAY_KEY_SECRET;
+  const key_id = (process.env.RAZORPAY_KEY_ID || "").trim();
+  const key_secret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
   if (!key_id || !key_secret) return null;
   return new Razorpay({ key_id, key_secret });
 }
@@ -355,11 +355,16 @@ app.post("/api/payments/create-order", async (req, res) => {
       razorpayOrderId: rzpOrder.id,
       amount: rzpOrder.amount,
       currency: rzpOrder.currency,
-      keyId: process.env.RAZORPAY_KEY_ID,
+      keyId: (process.env.RAZORPAY_KEY_ID || "").trim(),
     });
   } catch (err) {
+    const rzpDesc =
+      (err && typeof err === "object" && "error" in err && err.error && typeof err.error === "object" && "description" in err.error
+        ? String(err.error.description)
+        : null) ||
+      (err && typeof err === "object" && "message" in err ? String(err.message) : "Unknown error");
     console.error("Razorpay order creation error:", err);
-    return res.status(500).json({ error: "Failed to create Razorpay order." });
+    return res.status(500).json({ error: `Failed to create Razorpay order: ${rzpDesc}` });
   }
 });
 
@@ -369,7 +374,7 @@ app.post("/api/payments/verify", async (req, res) => {
     return res.status(401).json({ error: "Please sign in to verify payment." });
   }
 
-  const secret = process.env.RAZORPAY_KEY_SECRET;
+  const secret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
   if (!secret) {
     return res.status(501).json({ error: "Razorpay secret is not configured." });
   }
