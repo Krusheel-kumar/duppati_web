@@ -22,7 +22,13 @@ import confetti from "canvas-confetti";
 
 declare global {
   interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
+    Razorpay?: new (options: Record<string, unknown>) => {
+      open: () => void;
+      on?: (
+        event: string,
+        cb: (resp: { error?: { description?: string } }) => void
+      ) => void;
+    };
   }
 }
 
@@ -161,10 +167,34 @@ export default function RazorpayModal() {
       }
 
       if (!window.Razorpay) {
+        await new Promise<void>((resolve, reject) => {
+          const existing = document.querySelector<HTMLScriptElement>(
+            'script[src*="checkout.razorpay.com"]'
+          );
+          if (existing) {
+            existing.addEventListener("load", () => resolve(), { once: true });
+            existing.addEventListener("error", () => reject(new Error("load failed")), {
+              once: true,
+            });
+            setTimeout(() => (window.Razorpay ? resolve() : reject(new Error("timeout"))), 5000);
+            return;
+          }
+          const script = document.createElement("script");
+          script.src = "https://checkout.razorpay.com/v1/checkout.js";
+          script.async = true;
+          script.onload = () => resolve();
+          script.onerror = () => reject(new Error("load failed"));
+          document.body.appendChild(script);
+        }).catch(() => {});
+      }
+
+      if (!window.Razorpay) {
         setCheckoutError("Razorpay Checkout failed to load. Please refresh and try again.");
         setIsProcessing(false);
         return;
       }
+
+      const cleanPhone = String(formData.phone || "").replace(/\D/g, "").slice(-10);
 
       const rzp = new window.Razorpay({
         key: createData.keyId,
@@ -174,9 +204,9 @@ export default function RazorpayModal() {
         description: "Handcrafted Indian Home Textiles",
         order_id: createData.razorpayOrderId,
         prefill: {
-          name: formData.name,
-          email: formData.email,
-          contact: formData.phone,
+          name: formData.name || customer?.name || "",
+          email: formData.email || customer?.email || "",
+          contact: cleanPhone,
         },
         theme: { color: "#541827" },
         modal: {
@@ -187,22 +217,34 @@ export default function RazorpayModal() {
           razorpay_payment_id: string;
           razorpay_signature: string;
         }) => {
-          const verifyRes = await apiFetch("/api/payments/verify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ...response, orderPayload }),
-          });
-          const verifyData = (await verifyRes.json()) as {
-            order?: { id: string; total: number };
-            error?: string;
-          };
-          if (!verifyRes.ok || !verifyData.order?.id) {
-            setCheckoutError(verifyData.error || "Payment verification failed.");
+          try {
+            const verifyRes = await apiFetch("/api/payments/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ...response, orderPayload }),
+            });
+            const verifyData = (await verifyRes.json()) as {
+              order?: { id: string; total: number };
+              error?: string;
+            };
+            if (!verifyRes.ok || !verifyData.order?.id) {
+              setCheckoutError(verifyData.error || "Payment verification failed.");
+              setIsProcessing(false);
+              return;
+            }
+            completeSuccess(verifyData.order.id, verifyData.order.total ?? total);
+          } catch {
+            setCheckoutError("Network error while verifying payment. Please check My Orders.");
             setIsProcessing(false);
-            return;
           }
-          completeSuccess(verifyData.order.id, verifyData.order.total ?? total);
         },
+      });
+
+      rzp.on?.("payment.failed", (resp: { error?: { description?: string } }) => {
+        setCheckoutError(
+          resp?.error?.description || "Payment was declined or cancelled. Please try again."
+        );
+        setIsProcessing(false);
       });
 
       rzp.open();
