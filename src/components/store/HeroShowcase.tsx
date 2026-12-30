@@ -220,13 +220,13 @@ export default function HeroShowcase({ activeSlideId, onOrderNow }: HeroShowcase
         </div>
       </div>
 
-      {/* Mobile-Only Compact Action Strip Below Photo (Zero cloudiness or overlap on image) */}
-      <div className="lg:hidden w-full bg-[#FAF6F0] border-t border-[#E5DDD0] px-3.5 py-2 flex items-center justify-between gap-2.5">
-        <div>
-          <h2 className="font-serif text-base sm:text-lg text-[#29251F] font-medium leading-tight">
+      {/* Mobile-Only Compact Action Strip Below Photo */}
+      <div className="lg:hidden w-full bg-[#FAF6F0] px-3.5 pt-2.5 pb-2 flex items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <h2 className="font-serif text-[17px] text-[#29251F] font-medium leading-tight truncate">
             {activeSlide.category}
           </h2>
-          <p className="text-[10px] font-semibold text-[#541827] tracking-wide">
+          <p className="text-[11px] font-medium text-[#736B63] tracking-wide mt-0.5">
             {activeSlide.priceAnchor}
           </p>
         </div>
@@ -234,17 +234,17 @@ export default function HeroShowcase({ activeSlideId, onOrderNow }: HeroShowcase
         <button
           type="button"
           onClick={() => onOrderNow(activeSlide)}
-          className="shrink-0 group px-3.5 py-1.5 rounded-full bg-[#541827] hover:bg-[#6a1f32] text-white text-[9px] uppercase tracking-[0.16em] font-semibold inline-flex items-center gap-1.5 shadow-xs border border-[#C28A42]/60 active:scale-95 transition cursor-pointer"
+          className="shrink-0 group px-4 py-2 rounded-full bg-[#541827] hover:bg-[#6a1f32] text-white text-[10px] uppercase tracking-[0.16em] font-semibold inline-flex items-center gap-1.5 shadow-[0_4px_12px_rgba(84,24,39,0.22)] border border-[#C28A42]/50 active:scale-95 transition cursor-pointer"
         >
           <span>Order Now</span>
           <ArrowRight className="w-3 h-3 transition-transform duration-300 group-hover:translate-x-1" />
         </button>
       </div>
 
-      {/* Editorial 8-Category Underline Switcher Rail (5s Gold Progress Line) */}
-      <div className="w-full bg-[#FAF6F0] border-t border-[#E5DDD0]">
-        <div className="max-w-[1600px] mx-auto px-3 sm:px-8 lg:px-12">
-          <div className="flex items-center justify-between lg:justify-center gap-4 sm:gap-7 overflow-x-auto no-scrollbar">
+      {/* Editorial 8-Category Pill & Progress Rail */}
+      <div className="w-full bg-[#FAF6F0] border-t border-[#E5DDD0]/80">
+        <div className="max-w-[1600px] mx-auto px-3 sm:px-8 lg:px-12 py-2 lg:py-2.5">
+          <div className="flex items-center justify-start lg:justify-center gap-2 sm:gap-3.5 overflow-x-auto no-scrollbar">
             {HERO_CATEGORY_SLIDES.map((slide, idx) => {
               const isActive = idx === currentIndex;
               return (
@@ -252,16 +252,16 @@ export default function HeroShowcase({ activeSlideId, onOrderNow }: HeroShowcase
                   key={slide.id}
                   type="button"
                   onClick={() => goToSlide(idx)}
-                  className={`relative shrink-0 py-3.5 px-1 text-left transition-colors cursor-pointer ${
+                  className={`relative shrink-0 px-3 py-1.5 rounded-full text-left transition-all cursor-pointer overflow-hidden ${
                     isActive
-                      ? "text-[#541827]"
-                      : "text-[#736B63] hover:text-[#29251F]"
+                      ? "bg-white text-[#541827] border border-[#C28A42]/50 shadow-2xs"
+                      : "text-[#736B63] hover:text-[#29251F] border border-transparent"
                   }`}
                 >
                   <div className="flex items-center gap-1.5">
                     <span
                       className={`text-[10px] font-mono ${
-                        isActive ? "text-[#C28A42] font-bold" : "text-[#736B63]/60"
+                        isActive ? "text-[#C28A42] font-bold" : "text-[#736B63]/65"
                       }`}
                     >
                       {slide.number}
@@ -275,7 +275,7 @@ export default function HeroShowcase({ activeSlideId, onOrderNow }: HeroShowcase
                     </span>
                   </div>
 
-                  {/* Animated 5-Second Progress Underline */}
+                  {/* Subtle 5-Second Gold Progress Bar Inside Active Pill */}
                   {isActive && (
                     <motion.span
                       key={`progress-${slide.id}-${isPaused}`}
