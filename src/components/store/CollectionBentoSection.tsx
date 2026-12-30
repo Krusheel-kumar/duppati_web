@@ -109,15 +109,15 @@ export default function CollectionBentoSection({
 }: CollectionBentoSectionProps) {
   return (
     <section id="collection-bento" className="w-full bg-[#F7F1E8]">
-      {/* 1. Kinetic Craft Ribbon (GPU-Accelerated Marquee) */}
-      <div className="w-full bg-[#541827] text-[#F7F1E8] py-2.5 overflow-hidden border-b border-[#C28A42]/35">
-        <div className="animate-marquee flex items-center gap-8">
+      {/* 1. Kinetic Craft Ribbon (Light Editorial Heritage Style) */}
+      <div className="w-full bg-gradient-to-r from-[#EFE5D7] via-[#F5EDE1] to-[#EFE5D7] text-[#541827] py-2.5 overflow-hidden border-y border-[#DFD2C0]">
+        <div className="animate-marquee flex items-center gap-7 sm:gap-9">
           {[...CRAFT_MARQUEE_ITEMS, ...CRAFT_MARQUEE_ITEMS].map((item, idx) => (
-            <div key={`${item}-${idx}`} className="flex items-center gap-8 shrink-0">
-              <span className="text-[10px] sm:text-[11px] uppercase tracking-[0.24em] font-medium whitespace-nowrap">
+            <div key={`${item}-${idx}`} className="flex items-center gap-7 sm:gap-9 shrink-0">
+              <span className="text-[10px] sm:text-[11px] uppercase tracking-[0.22em] font-semibold whitespace-nowrap">
                 {item}
               </span>
-              <span className="text-[#C28A42] text-xs">✦</span>
+              <span className="text-[#C28A42] text-[10px]">✦</span>
             </div>
           ))}
         </div>
