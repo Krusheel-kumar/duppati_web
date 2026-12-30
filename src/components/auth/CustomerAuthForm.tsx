@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ArrowRight, KeyRound, Loader2, Phone, Sparkles } from "lucide-react";
+import { ArrowRight, KeyRound, Loader2, Phone } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
 declare global {
@@ -250,17 +250,13 @@ export default function CustomerAuthForm({
   return (
     <div className="bg-white rounded-2xl border border-[#E5DDD0] p-4 sm:p-5 space-y-4">
       <div>
-        <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] font-semibold text-[#C28A42]">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>DUPPATI Customer Account</span>
-        </div>
-        <h3 className="font-serif text-xl text-[#29251F] mt-1">
+        <h3 className="font-serif text-xl text-[#29251F]">
           {title ||
             (step === "phone"
-              ? "Sign in or create account"
+              ? "Sign in"
               : isExistingUser
-              ? "Verify OTP to sign in"
-              : "Complete your account")}
+              ? "Enter OTP"
+              : "Complete profile")}
         </h3>
         {subtitle && <p className="text-xs text-[#736B63] mt-1">{subtitle}</p>}
       </div>
@@ -288,13 +284,10 @@ export default function CustomerAuthForm({
                 required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
-                placeholder="Enter 10-digit mobile number"
+                placeholder="10-digit mobile number"
                 className="flex-1 min-w-0 bg-transparent pl-2.5 text-sm focus:outline-none"
               />
             </div>
-            <p className="text-[11px] text-[#736B63] mt-1.5">
-              Instant OTP verification via WhatsApp / SMS — no password required.
-            </p>
           </div>
 
           <button

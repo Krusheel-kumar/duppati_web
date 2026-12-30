@@ -14,7 +14,6 @@ import {
   Truck,
   ShoppingBag,
   MapPin,
-  ShieldCheck,
   ArrowUpRight,
   Trash2,
 } from "lucide-react";
@@ -131,13 +130,14 @@ export default function AccountDrawer({ isOpen, onClose }: AccountDrawerProps) {
                   </div>
                   <div className="min-w-0">
                     <h2 className="font-serif text-lg sm:text-xl font-medium text-[#29251F] leading-tight truncate">
-                      {customer ? customer.name : "Your Account"}
+                      {customer ? customer.name : "Account"}
                     </h2>
-                    <p className="text-[11px] text-[#736B63] mt-0.5 truncate">
-                      {customer
-                        ? `+91 ${customer.phone}${displayEmail ? ` • ${displayEmail}` : ""}`
-                        : "WhatsApp / SMS OTP Sign In"}
-                    </p>
+                    {customer && (
+                      <p className="text-[11px] text-[#736B63] mt-0.5 truncate">
+                        +91 {customer.phone}
+                        {displayEmail ? ` • ${displayEmail}` : ""}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <button
@@ -152,35 +152,14 @@ export default function AccountDrawer({ isOpen, onClose }: AccountDrawerProps) {
 
               {/* Unauthenticated View */}
               {!customer ? (
-                <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5">
+                <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6">
                   <CustomerAuthForm
-                    subtitle="Sign in with your mobile number to track orders, save favourites, and enjoy faster checkout."
+                    subtitle="Enter your mobile number to continue."
                     onSuccess={() => {
                       setActiveTab("orders");
                       loadCustomerOrders();
                     }}
                   />
-
-                  <div className="grid grid-cols-3 gap-2.5 pt-1">
-                    {[
-                      { label: "Live Tracking", icon: Truck },
-                      { label: "Saved Pieces", icon: Heart },
-                      { label: "Secure Pay", icon: ShieldCheck },
-                    ].map((perk) => {
-                      const Icon = perk.icon;
-                      return (
-                        <div
-                          key={perk.label}
-                          className="bg-white/80 border border-[#E5DDD0] rounded-xl p-3 text-center space-y-1.5"
-                        >
-                          <Icon className="w-4 h-4 text-[#C28A42] mx-auto" />
-                          <p className="text-[10px] font-medium text-[#4A4037] tracking-wide">
-                            {perk.label}
-                          </p>
-                        </div>
-                      );
-                    })}
-                  </div>
                 </div>
               ) : (
                 <>
