@@ -3,7 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import { motion } from "motion/react";
-import { ArrowUpRight, Sparkles } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 
 export interface BentoCategoryItem {
   id: string;
@@ -131,19 +131,16 @@ export default function CollectionBentoSection({
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-          className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4 sm:mb-8"
+          className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-5 sm:mb-8"
         >
-          <div>
-            <div className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] uppercase tracking-[0.24em] text-[#C28A42] font-semibold">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Curated by Craft</span>
-            </div>
-            <h2 className="font-serif text-2xl sm:text-4xl font-normal text-[#29251F] mt-1">
-              Explore Our Creations
+          <div className="space-y-1.5">
+            <div className="w-8 h-[1.5px] bg-[#C28A42]" />
+            <h2 className="font-serif text-2xl sm:text-4xl font-normal text-[#29251F] tracking-tight">
+              Explore Our <span className="italic text-[#541827]">Creations</span>
             </h2>
           </div>
           <p className="text-xs sm:text-sm text-[#736B63] max-w-md font-light">
-            Tap any collection to preview artisanal pieces crafted in Jaipur and Sanganer.
+            Handcrafted block-prints and organic cotton from Jaipur &amp; Sanganer.
           </p>
         </motion.div>
 
