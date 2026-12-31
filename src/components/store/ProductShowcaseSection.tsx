@@ -25,8 +25,18 @@ export default function ProductShowcaseSection({
   searchQuery,
   onQuickBuy,
 }: ProductShowcaseSectionProps) {
-  const { products: liveProducts } = useStoreCatalog();
+  const { products: liveProducts, categories: liveCategories } = useStoreCatalog();
   const { addToCart, toggleWishlist, isWishlisted } = useCart();
+
+  const categoryTabs = useMemo(
+    () => [
+      { id: "all", label: "All Creations" },
+      ...(liveCategories.length > 0
+        ? liveCategories.map((c) => ({ id: c.slug, label: c.name }))
+        : STORE_CATEGORY_TABS.filter((t) => t.id !== "all")),
+    ],
+    [liveCategories]
+  );
   const [sortBy, setSortBy] = useState<"featured" | "price-asc" | "price-desc" | "rating">(
     "featured"
   );
@@ -64,7 +74,7 @@ export default function ProductShowcaseSection({
   };
 
   const activeTabLabel =
-    STORE_CATEGORY_TABS.find((t) => t.id === activeCategory)?.label || "All Creations";
+    categoryTabs.find((t) => t.id === activeCategory)?.label || "All Creations";
 
   return (
     <section
@@ -108,7 +118,7 @@ export default function ProductShowcaseSection({
 
         {/* Horizontally Scrollable Category Filter Pills */}
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-4 mb-4 sm:mb-6 border-b border-[#E5DDD0]">
-          {STORE_CATEGORY_TABS.map((tab) => {
+          {categoryTabs.map((tab) => {
             const active = activeCategory === tab.id;
             return (
               <button

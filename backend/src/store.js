@@ -9,20 +9,23 @@ export const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "..", "data
 export const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
 
 const CATALOG_FILE = path.join(DATA_DIR, "catalog.json");
+const CATEGORIES_FILE = path.join(DATA_DIR, "categories.json");
 const ORDERS_FILE = path.join(DATA_DIR, "orders.json");
 const CUSTOMERS_FILE = path.join(DATA_DIR, "customers.json");
 const SEED_FILE = path.join(__dirname, "seedCatalog.json");
 
-const CATEGORY_LABELS = {
-  "bed-sheets": "Bed Sheets",
-  "mal-dohars": "Mal Dohars",
-  dohars: "Dohars",
-  quilts: "Quilts",
-  "kalamkari-toranals": "Kalamkari Toranals",
-  "tissue-holders": "Tissue Holders",
-  frames: "Frames",
-  "block-print-books": "Block Print Books",
-};
+const DEFAULT_CATEGORIES = [
+  { id: "bed-sheets", slug: "bed-sheets", name: "Bed Sheets", subtitle: "400 TC Organic Cotton", coverImage: "/assets/explore_collections/Mustard and teal cotton bedding-2.png", presetSizes: ["Single (60×90 in)", "Queen (90×108 in)", "King (108×108 in)", "Super King (108×120 in)", "Fitted King"], sortOrder: 1, isActive: true },
+  { id: "mal-dohars", slug: "mal-dohars", name: "Mal Dohars", subtitle: "Triple-Layer Mulmul", coverImage: "/assets/explore_collections/Rolled quilted throws in sunlit room-2.png", presetSizes: ["Baby / Crib", "Single (60×90 in)", "Double (90×108 in)", "King (108×108 in)"], sortOrder: 2, isActive: true },
+  { id: "dohars", slug: "dohars", name: "Dohars", subtitle: "Botanical Reversible", coverImage: "/assets/explore_collections/Rolled quilted blankets in warm light-2.png", presetSizes: ["Single (60×90 in)", "Double (90×108 in)", "King (108×108 in)"], sortOrder: 3, isActive: true },
+  { id: "quilts", slug: "quilts", name: "Quilts", subtitle: "Hand-Tagai Quilted", coverImage: "/assets/explore_collections/Rolled floral quilts in sunlight-2.png", presetSizes: ["Single (60×90 in)", "Double (90×108 in)", "King (108×108 in)"], sortOrder: 4, isActive: true },
+  { id: "kalamkari-toranals", slug: "kalamkari-toranals", name: "Kalamkari Toranals", subtitle: "Doorway Artistry", coverImage: "/assets/explore_collections/Embroidered festive tapestry on white wall-2.png", presetSizes: ["Standard (3.5 ft)", "Wide Door (4.5 ft)"], sortOrder: 5, isActive: true },
+  { id: "tissue-holders", slug: "tissue-holders", name: "Tissue Holders", subtitle: "Block-Print Accents", coverImage: "/assets/explore_collections/Block-printed tissue box in sunlight-2.png", presetSizes: ["Standard Box"], sortOrder: 6, isActive: true },
+  { id: "frames", slug: "frames", name: "Frames", subtitle: "Jaipur Textile Art", coverImage: "/assets/explore_collections/Three framed botanical block prints-2.png", presetSizes: ["12×16 in", "16×20 in"], sortOrder: 7, isActive: true },
+  { id: "block-print-books", slug: "block-print-books", name: "Block Print Books", subtitle: "Artisan Journals", coverImage: "/assets/explore_collections/Block-printed fabric notebooks in sunlight-2.png", presetSizes: ["A5 Journal", "A4 Sketchbook"], sortOrder: 8, isActive: true },
+];
+
+const CATEGORY_LABELS = Object.fromEntries(DEFAULT_CATEGORIES.map((c) => [c.id, c.name]));
 
 async function readJson(filePath, fallback = []) {
   try {
@@ -66,11 +69,156 @@ function mapProductRow(row) {
     images: row.images || [],
     colors: row.colors || [],
     sizes: row.sizes || [],
+    variants: row.variants || [],
     description: row.description,
     details: row.details || [],
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+function mapCategoryRow(row) {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    subtitle: row.subtitle || "",
+    coverImage: row.cover_image || "",
+    presetSizes: row.preset_sizes || ["Standard"],
+    sortOrder: Number(row.sort_order ?? 0),
+    isActive: row.is_active ?? true,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function normalizeVariants(rawVariants) {
+  if (!Array.isArray(rawVariants)) return [];
+  return rawVariants
+    .filter((v) => v && String(v.size || "").trim())
+    .map((v) => {
+      const price = Math.max(1, Math.round(Number(v.price) || 1));
+      const originalPrice = Math.max(price, Math.round(Number(v.originalPrice || price)));
+      const stockQty = Math.max(0, Math.round(Number(v.stockQty ?? 10)));
+      return {
+        size: String(v.size).trim(),
+        price,
+        originalPrice,
+        stockQty,
+        inStock: stockQty > 0,
+      };
+    });
+}
+
+// ---------- Categories ----------
+async function ensureCategoriesJson() {
+  const existing = await readJson(CATEGORIES_FILE, []);
+  if (existing.length > 0) return existing;
+  await writeJson(CATEGORIES_FILE, DEFAULT_CATEGORIES);
+  return DEFAULT_CATEGORIES;
+}
+
+export async function listCategories(includeInactive = false) {
+  if (hasDatabase) {
+    await ensureDbReady();
+    const q = includeInactive
+      ? "SELECT * FROM categories ORDER BY sort_order ASC, created_at ASC"
+      : "SELECT * FROM categories WHERE is_active = true ORDER BY sort_order ASC, created_at ASC";
+    const { rows } = await pool.query(q);
+    return rows.map(mapCategoryRow);
+  }
+  const all = await ensureCategoriesJson();
+  const sorted = [...all].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  return includeInactive ? sorted : sorted.filter((c) => c.isActive !== false);
+}
+
+export async function createCategory(input) {
+  const name = String(input.name || "").trim();
+  const baseSlug = String(input.slug || name)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const slug = baseSlug || `cat-${Date.now().toString(36)}`;
+  const existing = await listCategories(true);
+  if (existing.some((c) => c.slug === slug || c.id === slug)) {
+    return { error: "A category with this slug already exists." };
+  }
+
+  const presetSizes = Array.isArray(input.presetSizes) && input.presetSizes.length > 0
+    ? input.presetSizes.map((s) => String(s).trim()).filter(Boolean)
+    : ["Standard"];
+
+  const now = new Date().toISOString();
+  const cat = {
+    id: slug,
+    slug,
+    name,
+    subtitle: String(input.subtitle || "").trim(),
+    coverImage: String(input.coverImage || "").trim(),
+    presetSizes,
+    sortOrder: Number(input.sortOrder ?? existing.length + 1),
+    isActive: input.isActive ?? true,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  if (hasDatabase) {
+    await ensureDbReady();
+    await pool.query(
+      `INSERT INTO categories (id, slug, name, subtitle, cover_image, preset_sizes, sort_order, is_active)
+       VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8)`,
+      [cat.id, cat.slug, cat.name, cat.subtitle, cat.coverImage, JSON.stringify(cat.presetSizes), cat.sortOrder, cat.isActive]
+    );
+    return { category: cat };
+  }
+
+  await writeJson(CATEGORIES_FILE, [...existing, cat]);
+  return { category: cat };
+}
+
+export async function updateCategory(id, patch) {
+  const all = await listCategories(true);
+  const current = all.find((c) => c.id === id);
+  if (!current) return null;
+
+  const updated = {
+    ...current,
+    name: patch.name !== undefined ? String(patch.name).trim() : current.name,
+    subtitle: patch.subtitle !== undefined ? String(patch.subtitle).trim() : current.subtitle,
+    coverImage: patch.coverImage !== undefined ? String(patch.coverImage).trim() : current.coverImage,
+    presetSizes: Array.isArray(patch.presetSizes)
+      ? patch.presetSizes.map((s) => String(s).trim()).filter(Boolean)
+      : current.presetSizes,
+    sortOrder: patch.sortOrder !== undefined ? Number(patch.sortOrder) : current.sortOrder,
+    isActive: patch.isActive !== undefined ? Boolean(patch.isActive) : current.isActive,
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (hasDatabase) {
+    await ensureDbReady();
+    await pool.query(
+      `UPDATE categories SET name=$2, subtitle=$3, cover_image=$4, preset_sizes=$5::jsonb, sort_order=$6, is_active=$7, updated_at=NOW() WHERE id=$1`,
+      [updated.id, updated.name, updated.subtitle, updated.coverImage, JSON.stringify(updated.presetSizes), updated.sortOrder, updated.isActive]
+    );
+    return updated;
+  }
+
+  const next = all.map((c) => (c.id === id ? updated : c));
+  await writeJson(CATEGORIES_FILE, next);
+  return updated;
+}
+
+export async function deleteCategory(id) {
+  if (hasDatabase) {
+    await ensureDbReady();
+    const { rowCount } = await pool.query("DELETE FROM categories WHERE id = $1", [id]);
+    return rowCount > 0;
+  }
+  const all = await ensureCategoriesJson();
+  const filtered = all.filter((c) => c.id !== id);
+  if (filtered.length === all.length) return false;
+  await writeJson(CATEGORIES_FILE, filtered);
+  return true;
 }
 
 function mapCustomerRow(row) {
@@ -155,11 +303,32 @@ export async function getProductById(id) {
 export async function createProduct(input) {
   const now = new Date().toISOString();
   const id = `prd-${Date.now().toString(36)}`;
-  const price = Math.max(1, Math.round(Number(input.price) || 999));
-  const originalPrice = Math.max(price, Math.round(Number(input.originalPrice) || price));
+  const categories = await listCategories(true);
+  const catMatch = categories.find((c) => c.id === input.storeCategory || c.slug === input.storeCategory);
+  const categoryLabel = catMatch?.name || CATEGORY_LABELS[input.storeCategory] || input.storeCategory;
+  const variants = normalizeVariants(input.variants);
+
+  const price =
+    variants.length > 0
+      ? Math.min(...variants.map((v) => v.price))
+      : Math.max(1, Math.round(Number(input.price) || 999));
+  const originalPrice =
+    variants.length > 0
+      ? Math.max(price, variants.find((v) => v.price === price)?.originalPrice || price)
+      : Math.max(price, Math.round(Number(input.originalPrice) || price));
   const discountPercent =
     originalPrice > price ? Math.round(((originalPrice - price) / originalPrice) * 100) : 0;
-  const categoryLabel = CATEGORY_LABELS[input.storeCategory] || "Bed Sheets";
+
+  const sizes =
+    variants.length > 0
+      ? variants.map((v) => v.size)
+      : Array.isArray(input.sizes) && input.sizes.length > 0
+      ? input.sizes
+      : ["Standard"];
+  const totalStock =
+    variants.length > 0
+      ? variants.reduce((sum, v) => sum + v.stockQty, 0)
+      : Number(input.stockQty ?? 15);
 
   const created = {
     id,
@@ -178,10 +347,10 @@ export async function createProduct(input) {
     reviewsCount: 1,
     craft: input.craft?.trim() || "Jaipur Handblock",
     fabric: input.fabric?.trim() || "100% Organic Cotton",
-    dimensions: input.sizes?.[0] || "Standard",
-    inStock: input.inStock ?? true,
+    dimensions: sizes[0] || "Standard",
+    inStock: variants.length > 0 ? totalStock > 0 : input.inStock ?? true,
     isActive: input.isActive ?? true,
-    stockQty: Number(input.stockQty ?? 15),
+    stockQty: totalStock,
     badge: input.badge?.trim() || undefined,
     images:
       Array.isArray(input.images) && input.images.length > 0
@@ -191,7 +360,8 @@ export async function createProduct(input) {
       Array.isArray(input.colors) && input.colors.length > 0
         ? input.colors
         : [{ name: "Natural Ivory", hex: "#E7DAC6" }],
-    sizes: Array.isArray(input.sizes) && input.sizes.length > 0 ? input.sizes : ["Standard"],
+    sizes,
+    variants,
     description:
       input.description?.trim() ||
       "Handcrafted by Jaipur artisans using natural dyes and pure breathable cotton.",
@@ -210,10 +380,10 @@ export async function createProduct(input) {
         id, store_category, name, tagline, department, department_label,
         subcategory, category, category_label, price, original_price,
         discount_percent, rating, reviews_count, craft, fabric, dimensions,
-        in_stock, is_active, stock_qty, badge, images, colors, sizes, description, details
+        in_stock, is_active, stock_qty, badge, images, colors, sizes, variants, description, details
       ) VALUES (
         $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,
-        $18,$19,$20,$21,$22::jsonb,$23::jsonb,$24::jsonb,$25,$26::jsonb
+        $18,$19,$20,$21,$22::jsonb,$23::jsonb,$24::jsonb,$25::jsonb,$26,$27::jsonb
       )`,
       [
         created.id,
@@ -240,6 +410,7 @@ export async function createProduct(input) {
         JSON.stringify(created.images),
         JSON.stringify(created.colors),
         JSON.stringify(created.sizes),
+        JSON.stringify(created.variants),
         created.description,
         JSON.stringify(created.details),
       ]
@@ -256,14 +427,34 @@ export async function updateProduct(id, patch) {
   const current = await getProductById(id);
   if (!current) return null;
 
+  const nextVariants =
+    patch.variants !== undefined ? normalizeVariants(patch.variants) : current.variants || [];
+
   const price =
-    patch.price !== undefined ? Math.max(1, Math.round(Number(patch.price))) : current.price;
+    nextVariants.length > 0
+      ? Math.min(...nextVariants.map((v) => v.price))
+      : patch.price !== undefined
+      ? Math.max(1, Math.round(Number(patch.price)))
+      : current.price;
   const originalPrice =
-    patch.originalPrice !== undefined
+    nextVariants.length > 0
+      ? Math.max(price, nextVariants.find((v) => v.price === price)?.originalPrice || price)
+      : patch.originalPrice !== undefined
       ? Math.max(price, Math.round(Number(patch.originalPrice)))
       : Math.max(price, current.originalPrice);
   const discountPercent =
     originalPrice > price ? Math.round(((originalPrice - price) / originalPrice) * 100) : 0;
+
+  const sizes =
+    nextVariants.length > 0
+      ? nextVariants.map((v) => v.size)
+      : patch.sizes || current.sizes;
+  const stockQty =
+    nextVariants.length > 0
+      ? nextVariants.reduce((sum, v) => sum + v.stockQty, 0)
+      : patch.stockQty !== undefined
+      ? Number(patch.stockQty)
+      : current.stockQty;
 
   const updated = {
     ...current,
@@ -272,6 +463,10 @@ export async function updateProduct(id, patch) {
     price,
     originalPrice,
     discountPercent,
+    sizes,
+    variants: nextVariants,
+    stockQty,
+    inStock: nextVariants.length > 0 ? stockQty > 0 : patch.inStock ?? current.inStock,
     updatedAt: new Date().toISOString(),
   };
 
@@ -282,7 +477,7 @@ export async function updateProduct(id, patch) {
         store_category = $2, name = $3, tagline = $4, craft = $5, fabric = $6,
         price = $7, original_price = $8, discount_percent = $9, in_stock = $10,
         is_active = $11, stock_qty = $12, badge = $13, images = $14::jsonb,
-        colors = $15::jsonb, sizes = $16::jsonb, description = $17, details = $18::jsonb,
+        colors = $15::jsonb, sizes = $16::jsonb, variants = $17::jsonb, description = $18, details = $19::jsonb,
         updated_at = NOW()
       WHERE id = $1`,
       [
@@ -302,6 +497,7 @@ export async function updateProduct(id, patch) {
         JSON.stringify(updated.images),
         JSON.stringify(updated.colors),
         JSON.stringify(updated.sizes),
+        JSON.stringify(updated.variants),
         updated.description,
         JSON.stringify(updated.details),
       ]
@@ -545,7 +741,13 @@ export async function computeOrderTotals(items, couponCode = null) {
     if (!match) {
       throw new Error(`Invalid or unavailable product: ${String(item.productId || "unknown")}`);
     }
-    const unitPrice = match.price;
+    const variants = Array.isArray(match.variants) ? match.variants : [];
+    const requestedSize = String(item.selectedSize || "").trim();
+    const matchedVariant =
+      requestedSize && variants.length > 0
+        ? variants.find((v) => v.size.toLowerCase() === requestedSize.toLowerCase())
+        : null;
+    const unitPrice = matchedVariant ? matchedVariant.price : match.price;
     const qty = Math.max(1, Math.min(50, Math.round(Number(item.quantity) || 1)));
     subtotal += unitPrice * qty;
 
@@ -553,7 +755,8 @@ export async function computeOrderTotals(items, couponCode = null) {
       productId: match.id,
       name: match.name,
       image: match.images[0],
-      variant: String(item.variant || "Standard").slice(0, 80),
+      variant: String(item.variant || matchedVariant?.size || "Standard").slice(0, 80),
+      selectedSize: matchedVariant?.size || requestedSize || undefined,
       quantity: qty,
       unitPrice,
     });

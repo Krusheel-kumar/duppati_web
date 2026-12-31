@@ -111,6 +111,7 @@ export default function RazorpayModal() {
         name: item.product.name,
         image: item.product.images[0],
         variant: item.selectedColor || "Standard",
+        selectedSize: item.selectedSize,
         quantity: item.quantity,
         unitPrice: item.product.price,
       })),

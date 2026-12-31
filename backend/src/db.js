@@ -90,7 +90,44 @@ export async function ensureDbReady() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    ALTER TABLE products ADD COLUMN IF NOT EXISTS variants JSONB NOT NULL DEFAULT '[]'::jsonb;
+
+    CREATE TABLE IF NOT EXISTS categories (
+      id TEXT PRIMARY KEY,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      subtitle TEXT NOT NULL DEFAULT '',
+      cover_image TEXT NOT NULL DEFAULT '',
+      preset_sizes JSONB NOT NULL DEFAULT '[]'::jsonb,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      is_active BOOLEAN NOT NULL DEFAULT true,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
+
+  // Seed default categories once if empty
+  const catCount = await pool.query("SELECT COUNT(*)::int AS cnt FROM categories");
+  if (catCount.rows[0].cnt === 0) {
+    const defaultCats = [
+      { id: "bed-sheets", slug: "bed-sheets", name: "Bed Sheets", subtitle: "400 TC Organic Cotton", coverImage: "/assets/explore_collections/Mustard and teal cotton bedding-2.png", presetSizes: ["Single (60×90 in)", "Queen (90×108 in)", "King (108×108 in)", "Super King (108×120 in)", "Fitted King"], sortOrder: 1 },
+      { id: "mal-dohars", slug: "mal-dohars", name: "Mal Dohars", subtitle: "Triple-Layer Mulmul", coverImage: "/assets/explore_collections/Rolled quilted throws in sunlit room-2.png", presetSizes: ["Baby / Crib", "Single (60×90 in)", "Double (90×108 in)", "King (108×108 in)"], sortOrder: 2 },
+      { id: "dohars", slug: "dohars", name: "Dohars", subtitle: "Botanical Reversible", coverImage: "/assets/explore_collections/Rolled quilted blankets in warm light-2.png", presetSizes: ["Single (60×90 in)", "Double (90×108 in)", "King (108×108 in)"], sortOrder: 3 },
+      { id: "quilts", slug: "quilts", name: "Quilts", subtitle: "Hand-Tagai Quilted", coverImage: "/assets/explore_collections/Rolled floral quilts in sunlight-2.png", presetSizes: ["Single (60×90 in)", "Double (90×108 in)", "King (108×108 in)"], sortOrder: 4 },
+      { id: "kalamkari-toranals", slug: "kalamkari-toranals", name: "Kalamkari Toranals", subtitle: "Doorway Artistry", coverImage: "/assets/explore_collections/Embroidered festive tapestry on white wall-2.png", presetSizes: ["Standard (3.5 ft)", "Wide Door (4.5 ft)"], sortOrder: 5 },
+      { id: "tissue-holders", slug: "tissue-holders", name: "Tissue Holders", subtitle: "Block-Print Accents", coverImage: "/assets/explore_collections/Block-printed tissue box in sunlight-2.png", presetSizes: ["Standard Box"], sortOrder: 6 },
+      { id: "frames", slug: "frames", name: "Frames", subtitle: "Jaipur Textile Art", coverImage: "/assets/explore_collections/Three framed botanical block prints-2.png", presetSizes: ["12×16 in", "16×20 in"], sortOrder: 7 },
+      { id: "block-print-books", slug: "block-print-books", name: "Block Print Books", subtitle: "Artisan Journals", coverImage: "/assets/explore_collections/Block-printed fabric notebooks in sunlight-2.png", presetSizes: ["A5 Journal", "A4 Sketchbook"], sortOrder: 8 },
+    ];
+    for (const c of defaultCats) {
+      await pool.query(
+        `INSERT INTO categories (id, slug, name, subtitle, cover_image, preset_sizes, sort_order, is_active)
+         VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,true) ON CONFLICT (id) DO NOTHING`,
+        [c.id, c.slug, c.name, c.subtitle, c.coverImage, JSON.stringify(c.presetSizes), c.sortOrder]
+      );
+    }
+  }
 
   // Seed products once if table is empty
   const { rows } = await pool.query("SELECT COUNT(*)::int AS cnt FROM products");

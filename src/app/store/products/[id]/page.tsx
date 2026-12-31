@@ -73,13 +73,24 @@ function ProductDetailContent() {
 
   const wishlisted = isWishlisted(product.id);
   const variantLabel = `${selectedColor} • ${selectedSize}`;
+  const activeVariant = useMemo(
+    () => product.variants?.find((v) => v.size === selectedSize),
+    [product.variants, selectedSize]
+  );
+  const displayPrice = activeVariant?.price ?? product.price;
+  const displayOriginalPrice = activeVariant?.originalPrice ?? product.originalPrice;
+  const displayDiscount =
+    displayOriginalPrice > displayPrice
+      ? Math.round(((displayOriginalPrice - displayPrice) / displayOriginalPrice) * 100)
+      : product.discountPercent;
+  const displayInStock = activeVariant ? activeVariant.stockQty > 0 : product.inStock;
 
   const handleAddToBag = () => {
-    addToCart(product, variantLabel, quantity);
+    addToCart(product, variantLabel, quantity, selectedSize);
   };
 
   const handleExpressBuy = () => {
-    addToCart(product, variantLabel, quantity);
+    addToCart(product, variantLabel, quantity, selectedSize);
     openCheckout();
   };
 
@@ -258,17 +269,27 @@ function ProductDetailContent() {
             <div className="pb-4 border-b border-[#E5DDD0] flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-baseline gap-2.5">
                 <span className="text-2xl sm:text-3xl font-semibold text-[#541827]">
-                  ₹{product.price.toLocaleString("en-IN")}
+                  ₹{displayPrice.toLocaleString("en-IN")}
                 </span>
-                <span className="text-sm text-stone-400 line-through">
-                  ₹{product.originalPrice.toLocaleString("en-IN")}
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-[#541827]/10 text-[#541827] text-[11px] font-bold">
-                  Save {product.discountPercent}%
-                </span>
+                {displayOriginalPrice > displayPrice && (
+                  <>
+                    <span className="text-sm text-stone-400 line-through">
+                      ₹{displayOriginalPrice.toLocaleString("en-IN")}
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#541827]/10 text-[#541827] text-[11px] font-bold">
+                      Save {displayDiscount}%
+                    </span>
+                  </>
+                )}
               </div>
-              <span className="text-[11px] text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full font-medium">
-                In Stock • Ships in 24h
+              <span
+                className={`text-[11px] px-2.5 py-1 rounded-full font-medium ${
+                  displayInStock
+                    ? "text-emerald-800 bg-emerald-50"
+                    : "text-rose-700 bg-rose-50"
+                }`}
+              >
+                {displayInStock ? "In Stock • Ships in 24h" : "Out of Stock"}
               </span>
             </div>
 
@@ -310,6 +331,8 @@ function ProductDetailContent() {
               <div className="flex flex-wrap gap-2">
                 {product.sizes.map((size) => {
                   const active = selectedSize === size;
+                  const vInfo = product.variants?.find((v) => v.size === size);
+                  const outOfStock = vInfo ? vInfo.stockQty <= 0 : false;
                   return (
                     <button
                       key={size}
@@ -318,10 +341,17 @@ function ProductDetailContent() {
                       className={`px-3.5 py-2 rounded-xl border text-xs transition cursor-pointer ${
                         active
                           ? "border-[#541827] bg-[#541827] text-white font-semibold"
+                          : outOfStock
+                          ? "border-[#E5DDD0] bg-stone-100 text-stone-400 line-through"
                           : "border-[#E5DDD0] bg-[#FAF6F0] text-[#29251F] hover:border-[#C28A42]"
                       }`}
                     >
                       {size}
+                      {vInfo && (
+                        <span className={`ml-1.5 text-[10px] ${active ? "text-white/80" : "text-[#736B63]"}`}>
+                          ₹{vInfo.price.toLocaleString("en-IN")}
+                        </span>
+                      )}
                     </button>
                   );
                 })}

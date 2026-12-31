@@ -16,6 +16,10 @@ import {
   createProduct,
   updateProduct,
   deleteProduct,
+  listCategories,
+  createCategory,
+  updateCategory,
+  deleteCategory,
   registerCustomer,
   loginCustomer,
   getCustomerById,
@@ -295,7 +299,13 @@ app.get("/health", async (_req, res) => {
   });
 });
 
-// ---------- Public Products ----------
+// ---------- Public Categories & Products ----------
+app.get("/api/categories", async (req, res) => {
+  const includeInactive = req.query.includeInactive === "true";
+  const categories = await listCategories(includeInactive);
+  res.json({ categories });
+});
+
 app.get("/api/products", async (req, res) => {
   const includeInactive = req.query.includeInactive === "true";
   const products = await listProducts(includeInactive);
@@ -684,6 +694,34 @@ app.post("/api/admin/auth", adminLoginLimiter, (req, res) => {
 app.delete("/api/admin/auth", (_req, res) => {
   res.clearCookie(ADMIN_COOKIE, { path: "/" });
   res.json({ ok: true });
+});
+
+// ---------- Admin Categories CRUD ----------
+app.get("/api/admin/categories", requireAdmin, async (_req, res) => {
+  const categories = await listCategories(true);
+  res.json({ categories });
+});
+
+app.post("/api/admin/categories", requireAdmin, async (req, res) => {
+  const body = req.body || {};
+  if (!body.name || !String(body.name).trim()) {
+    return res.status(400).json({ error: "Category name is required" });
+  }
+  const { category, error } = await createCategory(body);
+  if (error || !category) return res.status(400).json({ error: error || "Failed to create category" });
+  return res.status(201).json({ category });
+});
+
+app.patch("/api/admin/categories/:id", requireAdmin, async (req, res) => {
+  const category = await updateCategory(req.params.id, req.body || {});
+  if (!category) return res.status(404).json({ error: "Category not found" });
+  return res.json({ category });
+});
+
+app.delete("/api/admin/categories/:id", requireAdmin, async (req, res) => {
+  const deleted = await deleteCategory(req.params.id);
+  if (!deleted) return res.status(404).json({ error: "Category not found" });
+  return res.json({ ok: true });
 });
 
 // ---------- Admin Products CRUD ----------

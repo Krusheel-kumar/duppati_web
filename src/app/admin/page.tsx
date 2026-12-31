@@ -20,12 +20,25 @@ import {
   ShoppingBag,
   Lock,
   LogOut,
+  Tag,
 } from "lucide-react";
-import { STORE_CATEGORY_TABS } from "@/data/storeCatalog";
+import {
+  STORE_CATEGORY_TABS,
+  type StoreCategoryRecord,
+  type ProductVariant,
+} from "@/data/storeCatalog";
 import type { AdminProduct } from "@/lib/productRepo";
 import type { OrderRecord } from "@/lib/orderRepo";
 import AdminOrdersTab from "@/components/admin/AdminOrdersTab";
+import AdminCategoriesTab from "@/components/admin/AdminCategoriesTab";
 import { ADMIN_TOKEN_KEY, apiFetch } from "@/lib/api";
+
+interface VariantFormRow {
+  size: string;
+  price: string;
+  originalPrice: string;
+  stockQty: string;
+}
 
 interface ProductFormState {
   name: string;
@@ -40,6 +53,7 @@ interface ProductFormState {
   inStock: boolean;
   isActive: boolean;
   sizesText: string;
+  variants: VariantFormRow[];
   description: string;
   detailsText: string;
   images: string[];
@@ -59,6 +73,7 @@ const EMPTY_FORM: ProductFormState = {
   inStock: true,
   isActive: true,
   sizesText: "Queen (90×108 in), King (108×108 in)",
+  variants: [],
   description: "",
   detailsText:
     "100% Pure Organic Cotton\nHandcrafted in Jaipur\nGentle machine wash cold",
@@ -74,8 +89,18 @@ export default function AdminDashboardPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loggingIn, setLoggingIn] = useState(false);
 
-  const [adminTab, setAdminTab] = useState<"products" | "orders">("products");
+  const [adminTab, setAdminTab] = useState<"products" | "categories" | "orders">("products");
   const [products, setProducts] = useState<AdminProduct[]>([]);
+  const [categories, setCategories] = useState<StoreCategoryRecord[]>(
+    STORE_CATEGORY_TABS.filter((t) => t.id !== "all").map((t, i) => ({
+      id: t.id,
+      slug: t.id,
+      name: t.label,
+      presetSizes: ["Standard"],
+      sortOrder: i + 1,
+      isActive: true,
+    }))
+  );
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -105,6 +130,20 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const fetchCategories = async () => {
+    try {
+      const res = await apiFetch("/api/admin/categories", { cache: "no-store" }, "admin");
+      if (res.ok) {
+        const data = (await res.json()) as { categories?: StoreCategoryRecord[] };
+        if (Array.isArray(data.categories) && data.categories.length > 0) {
+          setCategories(data.categories);
+        }
+      }
+    } catch {
+      // keep fallback
+    }
+  };
+
   const fetchOrders = async () => {
     try {
       const res = await apiFetch("/api/admin/orders", { cache: "no-store" }, "admin");
@@ -125,6 +164,7 @@ export default function AdminDashboardPage() {
         if (data.authenticated) {
           setIsAuthed(true);
           fetchProducts();
+          fetchCategories();
           fetchOrders();
         }
       } finally {
@@ -156,6 +196,7 @@ export default function AdminDashboardPage() {
       if (data.token) localStorage.setItem(ADMIN_TOKEN_KEY, data.token);
       setIsAuthed(true);
       fetchProducts();
+      fetchCategories();
       fetchOrders();
     } catch {
       setLoginError("Login failed");
@@ -221,6 +262,14 @@ export default function AdminDashboardPage() {
       inStock: product.inStock,
       isActive: product.isActive,
       sizesText: product.sizes.join(", "),
+      variants: Array.isArray((product as AdminProduct & { variants?: ProductVariant[] }).variants)
+        ? ((product as AdminProduct & { variants?: ProductVariant[] }).variants || []).map((v) => ({
+            size: v.size,
+            price: String(v.price),
+            originalPrice: String(v.originalPrice),
+            stockQty: String(v.stockQty ?? 10),
+          }))
+        : [],
       description: product.description,
       detailsText: product.details.join("\n"),
       images: [...product.images],
@@ -285,6 +334,15 @@ export default function AdminDashboardPage() {
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean),
+      variants: form.variants
+        .filter((v) => v.size.trim())
+        .map((v) => ({
+          size: v.size.trim(),
+          price: Number(v.price) || Number(form.price) || 999,
+          originalPrice:
+            Number(v.originalPrice) || Number(v.price) || Number(form.originalPrice) || 999,
+          stockQty: Math.max(0, Number(v.stockQty) || 0),
+        })),
       description: form.description.trim(),
       details: form.detailsText
         .split("\n")
@@ -509,6 +567,22 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             onClick={() => {
+              setAdminTab("categories");
+              fetchCategories();
+            }}
+            className={`px-4 py-2 rounded-full text-xs uppercase tracking-[0.16em] font-semibold inline-flex items-center gap-2 cursor-pointer transition ${
+              adminTab === "categories"
+                ? "bg-[#541827] text-white"
+                : "bg-white text-[#29251F] border border-[#E5DDD0] hover:border-[#C28A42]"
+            }`}
+          >
+            <Tag className="w-3.5 h-3.5" />
+            <span>Categories ({categories.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
               setAdminTab("orders");
               fetchOrders();
             }}
@@ -528,7 +602,9 @@ export default function AdminDashboardPage() {
           </button>
         </div>
 
-        {adminTab === "orders" ? (
+        {adminTab === "categories" ? (
+          <AdminCategoriesTab categories={categories} onRefresh={fetchCategories} />
+        ) : adminTab === "orders" ? (
           <AdminOrdersTab
             orders={orders}
             onRefresh={fetchOrders}
@@ -815,9 +891,9 @@ export default function AdminDashboardPage() {
                     onChange={(e) => setForm({ ...form, storeCategory: e.target.value })}
                     className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-[#E5DDD0] text-sm focus:outline-none focus:border-[#541827]"
                   >
-                    {STORE_CATEGORY_TABS.filter((t) => t.id !== "all").map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.label}
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.slug}>
+                        {c.name}
                       </option>
                     ))}
                   </select>
@@ -911,6 +987,139 @@ export default function AdminDashboardPage() {
                     className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-[#E5DDD0] text-sm focus:outline-none focus:border-[#541827]"
                   />
                 </div>
+              </div>
+
+              {/* Per-Size Variant Pricing */}
+              <div className="p-4 rounded-xl bg-white border border-[#E5DDD0] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <label className="text-[11px] uppercase tracking-wider font-semibold text-[#736B63]">
+                      Size &amp; Price Variants (Optional)
+                    </label>
+                    <p className="text-[11px] text-[#736B63]">
+                      Set separate price &amp; stock for Single, Queen, King, Fitted, etc.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cat = categories.find((c) => c.slug === form.storeCategory);
+                        const preset = cat?.presetSizes || ["Single", "Queen", "King"];
+                        setForm((prev) => ({
+                          ...prev,
+                          variants: preset.map((size) => ({
+                            size,
+                            price: prev.price || "1999",
+                            originalPrice: prev.originalPrice || "2599",
+                            stockQty: prev.stockQty || "10",
+                          })),
+                        }));
+                      }}
+                      className="px-3 py-1.5 rounded-full bg-[#FAF6F0] border border-[#E5DDD0] hover:border-[#541827] text-[11px] font-semibold text-[#541827] cursor-pointer"
+                    >
+                      Load Category Sizes
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          variants: [
+                            ...prev.variants,
+                            {
+                              size: "",
+                              price: prev.price || "1999",
+                              originalPrice: prev.originalPrice || "2599",
+                              stockQty: "10",
+                            },
+                          ],
+                        }))
+                      }
+                      className="px-3 py-1.5 rounded-full bg-[#541827] text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Add Size</span>
+                    </button>
+                  </div>
+                </div>
+
+                {form.variants.length > 0 && (
+                  <div className="space-y-2">
+                    {form.variants.map((v, idx) => (
+                      <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                        <input
+                          type="text"
+                          value={v.size}
+                          onChange={(e) =>
+                            setForm((prev) => {
+                              const next = [...prev.variants];
+                              next[idx] = { ...next[idx], size: e.target.value };
+                              return { ...prev, variants: next };
+                            })
+                          }
+                          placeholder="Size (e.g. King)"
+                          className="col-span-5 px-2.5 py-2 rounded-lg bg-[#FAF6F0] border border-[#E5DDD0] text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          value={v.price}
+                          onChange={(e) =>
+                            setForm((prev) => {
+                              const next = [...prev.variants];
+                              next[idx] = { ...next[idx], price: e.target.value };
+                              return { ...prev, variants: next };
+                            })
+                          }
+                          placeholder="Price"
+                          className="col-span-2 px-2.5 py-2 rounded-lg bg-[#FAF6F0] border border-[#E5DDD0] text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          value={v.originalPrice}
+                          onChange={(e) =>
+                            setForm((prev) => {
+                              const next = [...prev.variants];
+                              next[idx] = { ...next[idx], originalPrice: e.target.value };
+                              return { ...prev, variants: next };
+                            })
+                          }
+                          placeholder="MRP"
+                          className="col-span-2 px-2.5 py-2 rounded-lg bg-[#FAF6F0] border border-[#E5DDD0] text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={v.stockQty}
+                          onChange={(e) =>
+                            setForm((prev) => {
+                              const next = [...prev.variants];
+                              next[idx] = { ...next[idx], stockQty: e.target.value };
+                              return { ...prev, variants: next };
+                            })
+                          }
+                          placeholder="Qty"
+                          className="col-span-2 px-2.5 py-2 rounded-lg bg-[#FAF6F0] border border-[#E5DDD0] text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              variants: prev.variants.filter((_, i) => i !== idx),
+                            }))
+                          }
+                          aria-label="Remove size variant"
+                          className="col-span-1 p-1.5 text-stone-400 hover:text-rose-600 cursor-pointer flex justify-center"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Image Uploader */}

@@ -7,11 +7,17 @@ export interface CartItem {
   product: Product;
   quantity: number;
   selectedColor?: string;
+  selectedSize?: string;
 }
 
 interface CartContextType {
   cart: CartItem[];
-  addToCart: (product: Product, color?: string, quantity?: number) => void;
+  addToCart: (
+    product: Product,
+    color?: string,
+    quantity?: number,
+    selectedSize?: string
+  ) => void;
   removeFromCart: (productId: string, color?: string) => void;
   updateQuantity: (productId: string, quantity: number, color?: string) => void;
   clearCart: () => void;
@@ -105,18 +111,46 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {}
   }, [wishlist]);
 
-  const addToCart = (product: Product, color?: string, quantity: number = 1) => {
-    const chosenColor = color || product.colors[0]?.name || "Standard";
+  const addToCart = (
+    product: Product,
+    color?: string,
+    quantity: number = 1,
+    selectedSize?: string
+  ) => {
+    const variants = (product as { variants?: Array<{ size: string; price: number; originalPrice: number }> }).variants;
+    const matchedVariant =
+      selectedSize && Array.isArray(variants)
+        ? variants.find((v) => v.size.toLowerCase() === selectedSize.toLowerCase())
+        : undefined;
+    const pricedProduct: Product = matchedVariant
+      ? {
+          ...product,
+          price: matchedVariant.price,
+          originalPrice: matchedVariant.originalPrice,
+        }
+      : product;
+
+    const chosenColor =
+      selectedSize && color && !color.includes(selectedSize)
+        ? `${color} • ${selectedSize}`
+        : color || product.colors[0]?.name || "Standard";
+
     setCart((prev) => {
       const existingIdx = prev.findIndex(
-        (item) => item.product.id === product.id && item.selectedColor === chosenColor
+        (item) =>
+          item.product.id === pricedProduct.id &&
+          item.selectedColor === chosenColor &&
+          item.selectedSize === selectedSize
       );
       if (existingIdx > -1) {
         const next = [...prev];
         next[existingIdx].quantity += quantity;
         return next;
       }
-      return [...prev, { product, quantity, selectedColor: chosenColor }];
+      return [
+        ...prev,
+        { product: pricedProduct, quantity, selectedColor: chosenColor, selectedSize },
+      ];
     });
     setIsCartOpen(true);
   };
@@ -158,7 +192,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const subtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
 
   const freeShippingThreshold = 1999;
-  const shippingFee = subtotal >= freeShippingThreshold || subtotal === 0 ? 0 : 149;
+  const shippingFee = subtotal >= freeShippingThreshold || subtotal === 0 ? 0 : 99;
   const amountForFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
 
   let discount = 0;

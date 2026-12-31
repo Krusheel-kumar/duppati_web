@@ -5,6 +5,25 @@ export interface StoreCategoryTab {
   label: string;
 }
 
+export interface StoreCategoryRecord {
+  id: string;
+  slug: string;
+  name: string;
+  subtitle?: string;
+  coverImage?: string;
+  presetSizes: string[];
+  sortOrder?: number;
+  isActive?: boolean;
+}
+
+export interface ProductVariant {
+  size: string;
+  price: number;
+  originalPrice: number;
+  stockQty: number;
+  inStock?: boolean;
+}
+
 export const STORE_CATEGORY_TABS: StoreCategoryTab[] = [
   { id: "all", label: "All Creations" },
   { id: "bed-sheets", label: "Bed Sheets" },
@@ -20,6 +39,7 @@ export const STORE_CATEGORY_TABS: StoreCategoryTab[] = [
 export interface StoreProduct extends Product {
   storeCategory: string;
   sizes: string[];
+  variants?: ProductVariant[];
   imagePosition?: string;
 }
 
