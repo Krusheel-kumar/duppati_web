@@ -173,7 +173,7 @@ async function notifyOwnerWhatsApp(order) {
   const webhookUrl = (process.env.WHATSAPP_ALERT_WEBHOOK_URL || "").trim();
   const msg91AuthKey = (process.env.MSG91_AUTH_KEY || "").trim();
   const msg91Integrated = (process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "").trim();
-  const msg91Template = (process.env.MSG91_WHATSAPP_TEMPLATE_NAME || "").trim();
+  const msg91Template = (process.env.MSG91_WHATSAPP_TEMPLATE_NAME || "website_order_alert").trim();
   const msg91Namespace = (process.env.MSG91_WHATSAPP_NAMESPACE || "").trim();
 
   if (!ownerPhone && !webhookUrl) return;
@@ -263,11 +263,16 @@ async function notifyOwnerWhatsApp(order) {
       if (!resp.ok) {
         const errText = await resp.text();
         console.error("MSG91 WhatsApp alert failed:", resp.status, errText);
+        return { ok: false, status: resp.status, error: errText };
       }
+      const okJson = await resp.json().catch(() => ({}));
+      return { ok: true, response: okJson };
     } catch (err) {
       console.error("MSG91 WhatsApp alert error:", err);
+      return { ok: false, error: err?.message || "Network error" };
     }
   }
+  return { ok: false, error: "WhatsApp env vars not configured" };
 }
 
 // ---------- Health ----------
@@ -293,8 +298,7 @@ app.get("/health", async (_req, res) => {
       (process.env.WHATSAPP_ALERT_WEBHOOK_URL || "").trim() ||
         ((process.env.OWNER_WHATSAPP_NUMBER || "").trim() &&
           (process.env.MSG91_AUTH_KEY || "").trim() &&
-          (process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "").trim() &&
-          (process.env.MSG91_WHATSAPP_TEMPLATE_NAME || "").trim())
+          (process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "").trim())
     ),
   });
 });
@@ -815,6 +819,25 @@ app.post("/api/admin/upload", requireAdmin, upload.single("file"), async (req, r
 
   const baseUrl = `${req.protocol}://${req.get("host")}`;
   return res.status(201).json({ url: `${baseUrl}/uploads/${req.file.filename}` });
+});
+
+// ---------- Admin Test WhatsApp Alert ----------
+app.post("/api/admin/test-whatsapp", requireAdmin, async (_req, res) => {
+  const sampleOrder = {
+    id: `DUP-TEST-${Date.now().toString().slice(-4)}`,
+    total: 2199,
+    paymentMethod: "ONLINE",
+    paymentStatus: "PAID",
+    customer: {
+      name: "Test Customer",
+      phone: "9876543210",
+      city: "Jaipur",
+      pincode: "302003",
+    },
+    items: [{ name: "Sanganeri Block-Print Bedsheet", variant: "King", quantity: 1 }],
+  };
+  const result = await notifyOwnerWhatsApp(sampleOrder);
+  return res.status(result?.ok ? 200 : 400).json(result);
 });
 
 // ---------- Admin Orders ----------
