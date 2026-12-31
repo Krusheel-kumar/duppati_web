@@ -368,38 +368,46 @@ export default function AdminDashboardPage() {
   if (!isAuthed) {
     return (
       <div className="min-h-screen bg-[#F7F1E8] flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-white rounded-2xl border border-[#E5DDD0] p-6 sm:p-8 shadow-xl space-y-5">
-          <div className="text-center space-y-1.5">
-            <div className="w-11 h-11 rounded-full bg-[#541827]/10 text-[#541827] flex items-center justify-center mx-auto mb-2">
-              <Lock className="w-5 h-5" />
+        <div className="w-full max-w-md bg-white rounded-2xl border border-[#E5DDD0] p-6 sm:p-8 shadow-[0_12px_36px_rgba(35,30,25,0.08)] space-y-6">
+          <div className="text-center space-y-2">
+            <div className="flex justify-center">
+              <Image
+                src="/assets/duppati_logo_clean.png"
+                alt="DUPPATI"
+                width={130}
+                height={48}
+                className="h-11 w-auto object-contain"
+                priority
+              />
             </div>
-            <span className="font-serif text-2xl font-semibold text-[#541827] tracking-wide block">
-              DUPPATI
-            </span>
-            <h1 className="font-serif text-xl text-[#29251F]">Admin Portal Sign In</h1>
+            <div className="w-8 h-[1.5px] bg-[#C28A42] mx-auto" />
+            <h1 className="font-serif text-xl sm:text-2xl text-[#29251F]">
+              Studio Admin
+            </h1>
             <p className="text-xs text-[#736B63]">
-              Sign in to manage products, inventory, and customer orders.
+              Authorized access for catalog and order management.
             </p>
           </div>
 
           {loginError && (
-            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
               {loginError}
             </div>
           )}
 
-          <form onSubmit={handleAdminLogin} className="space-y-3.5">
+          <form onSubmit={handleAdminLogin} className="space-y-4">
             <div>
               <label className="block text-[10px] uppercase tracking-wider font-semibold text-[#736B63] mb-1">
-                Admin Email
+                Email Address
               </label>
               <input
                 type="email"
                 required
+                autoComplete="username"
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="admin@duppati.com"
-                className="w-full px-3.5 py-2.5 rounded-lg bg-[#FAF6F0] border border-[#E5DDD0] text-sm focus:outline-none focus:border-[#541827]"
+                placeholder="Enter admin email"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E5DDD0] text-sm focus:outline-none focus:bg-white focus:border-[#541827] transition"
               />
             </div>
 
@@ -410,26 +418,27 @@ export default function AdminDashboardPage() {
               <input
                 type="password"
                 required
+                autoComplete="current-password"
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 rounded-lg bg-[#FAF6F0] border border-[#E5DDD0] text-sm focus:outline-none focus:border-[#541827]"
+                placeholder="Enter password"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF6F0] border border-[#E5DDD0] text-sm focus:outline-none focus:bg-white focus:border-[#541827] transition"
               />
             </div>
 
             <button
               type="submit"
               disabled={loggingIn}
-              className="w-full py-3 rounded-full bg-[#541827] hover:bg-[#41111d] text-white text-xs uppercase tracking-[0.18em] font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              className="w-full py-3 rounded-full bg-[#541827] hover:bg-[#41111d] text-white text-xs uppercase tracking-[0.18em] font-semibold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 transition shadow-xs"
             >
-              {loggingIn && <Loader2 className="w-4 h-4 animate-spin" />}
-              <span>Sign In to Admin</span>
+              {loggingIn ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Lock className="w-3.5 h-3.5" />
+              )}
+              <span>Sign In</span>
             </button>
           </form>
-
-          <p className="text-[11px] text-center text-[#736B63] pt-2 border-t border-[#E5DDD0]">
-            Local default: <code>admin@duppati.com</code> / <code>Duppati@2026</code>
-          </p>
         </div>
       </div>
     );
