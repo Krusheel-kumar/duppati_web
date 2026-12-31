@@ -158,6 +158,114 @@ function requireAdmin(req, res, next) {
   return next();
 }
 
+function normalizeWhatsAppPhone(raw) {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (!digits) return "";
+  return digits.length === 10 ? `91${digits}` : digits;
+}
+
+async function notifyOwnerWhatsApp(order) {
+  const ownerPhone = normalizeWhatsAppPhone(process.env.OWNER_WHATSAPP_NUMBER);
+  const webhookUrl = (process.env.WHATSAPP_ALERT_WEBHOOK_URL || "").trim();
+  const msg91AuthKey = (process.env.MSG91_AUTH_KEY || "").trim();
+  const msg91Integrated = (process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "").trim();
+  const msg91Template = (process.env.MSG91_WHATSAPP_TEMPLATE_NAME || "").trim();
+  const msg91Namespace = (process.env.MSG91_WHATSAPP_NAMESPACE || "").trim();
+
+  if (!ownerPhone && !webhookUrl) return;
+
+  const itemsSummary = (order.items || [])
+    .map((i) => `${i.quantity}x ${i.name}${i.variant ? ` (${i.variant})` : ""}`)
+    .join(", ")
+    .slice(0, 240);
+  const customerLabel = `${order.customer?.name || "Customer"} (+91 ${order.customer?.phone || ""})`;
+  const paymentLabel = `₹${Number(order.total || 0).toLocaleString("en-IN")} (${order.paymentStatus || order.paymentMethod})`;
+  const locationLabel = `${order.customer?.city || ""}, ${order.customer?.pincode || ""}`.replace(/^,\s*/, "");
+  const formattedMessage =
+    `New DUPPATI Order ${order.id}\n` +
+    `Customer: ${customerLabel}\n` +
+    `Items: ${itemsSummary}\n` +
+    `Amount: ${paymentLabel}\n` +
+    `Location: ${locationLabel}\n` +
+    `Review & Accept: https://www.duppati.in/admin`;
+
+  // 1. Optional Webhook (Interakt / Wati / AiSensy / Zapier / Make)
+  if (webhookUrl) {
+    try {
+      await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          event: "order.confirmed",
+          orderId: order.id,
+          ownerPhone,
+          customerName: order.customer?.name || "",
+          customerPhone: order.customer?.phone || "",
+          itemsSummary,
+          total: order.total,
+          paymentMethod: order.paymentMethod,
+          paymentStatus: order.paymentStatus,
+          city: order.customer?.city || "",
+          pincode: order.customer?.pincode || "",
+          adminUrl: "https://www.duppati.in/admin",
+          formattedMessage,
+        }),
+      });
+    } catch (err) {
+      console.error("WhatsApp webhook alert error:", err);
+    }
+  }
+
+  // 2. MSG91 WhatsApp Template API
+  if (ownerPhone && msg91AuthKey && msg91Integrated && msg91Template) {
+    try {
+      const payload = {
+        integrated_number: msg91Integrated,
+        content_type: "template",
+        payload: {
+          messaging_product: "whatsapp",
+          type: "template",
+          template: {
+            name: msg91Template,
+            language: { code: "en", policy: "deterministic" },
+            ...(msg91Namespace ? { namespace: msg91Namespace } : {}),
+            to_and_components: [
+              {
+                to: [ownerPhone],
+                components: {
+                  body_1: { type: "text", value: order.id },
+                  body_2: { type: "text", value: customerLabel },
+                  body_3: { type: "text", value: itemsSummary || "Order items" },
+                  body_4: { type: "text", value: paymentLabel },
+                  body_5: { type: "text", value: locationLabel || "India" },
+                },
+              },
+            ],
+          },
+        },
+      };
+
+      const resp = await fetch(
+        "https://api.msg91.com/api/v5/whatsapp/whatsapp-outbound-message/bulk/",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            authkey: msg91AuthKey,
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+      if (!resp.ok) {
+        const errText = await resp.text();
+        console.error("MSG91 WhatsApp alert failed:", resp.status, errText);
+      }
+    } catch (err) {
+      console.error("MSG91 WhatsApp alert error:", err);
+    }
+  }
+}
+
 // ---------- Health ----------
 app.get("/health", async (_req, res) => {
   if (hasDatabase) {
@@ -176,6 +284,13 @@ app.get("/health", async (_req, res) => {
       process.env.CLOUDINARY_CLOUD_NAME &&
         process.env.CLOUDINARY_API_KEY &&
         process.env.CLOUDINARY_API_SECRET
+    ),
+    whatsappAlertConfigured: Boolean(
+      (process.env.WHATSAPP_ALERT_WEBHOOK_URL || "").trim() ||
+        ((process.env.OWNER_WHATSAPP_NUMBER || "").trim() &&
+          (process.env.MSG91_AUTH_KEY || "").trim() &&
+          (process.env.MSG91_WHATSAPP_INTEGRATED_NUMBER || "").trim() &&
+          (process.env.MSG91_WHATSAPP_TEMPLATE_NAME || "").trim())
     ),
   });
 });
@@ -369,6 +484,7 @@ app.post("/api/orders", async (req, res) => {
       state: body.customer.state || "",
       pincode: body.customer.pincode || "",
     });
+    void notifyOwnerWhatsApp(order);
     return res.status(201).json({ order });
   } catch (err) {
     return res.status(400).json({ error: err?.message || "Invalid order items" });
@@ -515,6 +631,7 @@ app.post("/api/payments/verify", async (req, res) => {
       });
     }
 
+    void notifyOwnerWhatsApp(order);
     return res.status(201).json({ order });
   } catch (err) {
     console.error("Razorpay verify error:", err);
