@@ -36,66 +36,70 @@ function ProductDetailContent() {
   const router = useRouter();
   const productId = params?.id;
 
-  const { products: liveProducts } = useStoreCatalog();
+  const { products: liveProducts, isLoaded } = useStoreCatalog();
 
   const product = useMemo(
-    () => liveProducts.find((p) => p.id === productId) || liveProducts[0],
+    () => liveProducts.find((p) => p.id === productId),
     [liveProducts, productId]
   );
 
-  const relatedProducts = useMemo(
-    () =>
-      liveProducts.filter(
-        (p) => p.id !== product.id && p.storeCategory === product.storeCategory
-      ).concat(
+  const relatedProducts = useMemo(() => {
+    if (!product) return [];
+    return liveProducts
+      .filter((p) => p.id !== product.id && p.storeCategory === product.storeCategory)
+      .concat(
         liveProducts.filter(
           (p) => p.id !== product.id && p.storeCategory !== product.storeCategory
         )
-      ).slice(0, 4),
-    [liveProducts, product]
-  );
+      )
+      .slice(0, 4);
+  }, [liveProducts, product]);
 
   const { addToCart, openCheckout, toggleWishlist, isWishlisted } = useCart();
   const [selectedImage, setSelectedImage] = useState(0);
-  const [selectedColor, setSelectedColor] = useState(product.colors[0]?.name || "Standard");
-  const [selectedSize, setSelectedSize] = useState(product.sizes[0] || "Standard");
+  const [selectedColor, setSelectedColor] = useState(product?.colors?.[0]?.name || "Standard");
+  const [selectedSize, setSelectedSize] = useState(product?.sizes?.[0] || "Standard");
   const [quantity, setQuantity] = useState(1);
   const [searchQuery, setSearchQuery] = useState("");
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
 
   useEffect(() => {
+    if (!product) return;
     setSelectedImage(0);
-    setSelectedColor(product.colors[0]?.name || "Standard");
-    setSelectedSize(product.sizes[0] || "Standard");
+    setSelectedColor(product.colors?.[0]?.name || "Standard");
+    setSelectedSize(product.sizes?.[0] || "Standard");
     setQuantity(1);
   }, [product]);
 
-  const wishlisted = isWishlisted(product.id);
+  const wishlisted = product ? isWishlisted(product.id) : false;
   const variantLabel = `${selectedColor} • ${selectedSize}`;
   const activeVariant = useMemo(
-    () => product.variants?.find((v) => v.size === selectedSize),
-    [product.variants, selectedSize]
+    () => product?.variants?.find((v) => v.size === selectedSize),
+    [product?.variants, selectedSize]
   );
-  const displayPrice = activeVariant?.price ?? product.price;
-  const displayOriginalPrice = activeVariant?.originalPrice ?? product.originalPrice;
+  const displayPrice = activeVariant?.price ?? product?.price ?? 0;
+  const displayOriginalPrice = activeVariant?.originalPrice ?? product?.originalPrice ?? 0;
   const displayDiscount =
     displayOriginalPrice > displayPrice
       ? Math.round(((displayOriginalPrice - displayPrice) / displayOriginalPrice) * 100)
-      : product.discountPercent;
-  const displayInStock = activeVariant ? activeVariant.stockQty > 0 : product.inStock;
+      : product?.discountPercent ?? 0;
+  const displayInStock = activeVariant ? activeVariant.stockQty > 0 : product?.inStock ?? true;
 
   const handleAddToBag = () => {
+    if (!product) return;
     addToCart(product, variantLabel, quantity, selectedSize);
   };
 
   const handleExpressBuy = () => {
+    if (!product) return;
     addToCart(product, variantLabel, quantity, selectedSize);
     openCheckout();
   };
 
   const galleryRef = useRef<HTMLDivElement>(null);
   const scrollToImage = (index: number) => {
+    if (!product) return;
     const clamped = Math.max(0, Math.min(index, product.images.length - 1));
     setSelectedImage(clamped);
     if (galleryRef.current) {
@@ -105,6 +109,32 @@ function ProductDetailContent() {
       });
     }
   };
+
+  if (!isLoaded && !product) {
+    return (
+      <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[#F7F1E8] text-[#736B63] gap-3">
+        <div className="w-7 h-7 rounded-full border-2 border-[#541827] border-t-transparent animate-spin" />
+        <p className="text-xs uppercase tracking-[0.18em]">Loading creation...</p>
+      </div>
+    );
+  }
+
+  if (!product) {
+    return (
+      <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[#F7F1E8] text-[#29251F] px-4 text-center gap-4">
+        <h1 className="font-serif text-2xl sm:text-3xl">Creation Not Found</h1>
+        <p className="text-xs sm:text-sm text-[#736B63] max-w-md">
+          This piece may have been moved or removed from the catalog.
+        </p>
+        <Link
+          href="/store"
+          className="px-6 py-2.5 rounded-full bg-[#541827] text-white text-xs uppercase tracking-[0.16em] font-semibold"
+        >
+          Back to Store
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden flex flex-col bg-[#F7F1E8] text-[#29251F] pb-32 lg:pb-0 selection:bg-[#541827] selection:text-white">
