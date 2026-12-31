@@ -364,6 +364,13 @@ export default function AdminDashboardPage() {
       );
 
       if (!res.ok) {
+        if (res.status === 401) {
+          localStorage.removeItem(ADMIN_TOKEN_KEY);
+          setIsAuthed(false);
+          setIsModalOpen(false);
+          setLoginError("Admin session expired. Please sign in again.");
+          return;
+        }
         const err = (await res.json()) as { error?: string };
         setFormError(err.error || "Failed to save product");
         return;
@@ -847,12 +854,14 @@ export default function AdminDashboardPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="p-5 sm:p-6 overflow-y-auto space-y-4">
+            <form onSubmit={handleSave} className="flex flex-col flex-1 min-h-0">
               {formError && (
-                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+                <div className="mx-5 sm:mx-6 mt-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium shrink-0">
                   {formError}
                 </div>
               )}
+
+              <div className="p-5 sm:p-6 flex-1 overflow-y-auto space-y-4">
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="sm:col-span-2">
@@ -1242,7 +1251,9 @@ export default function AdminDashboardPage() {
               </div>
 
               {/* Visibility Toggle + Save */}
-              <div className="flex items-center justify-between pt-3 border-t border-[#E5DDD0]">
+              </div>
+
+              <div className="px-5 sm:px-6 py-3.5 bg-white border-t border-[#E5DDD0] flex items-center justify-between gap-3 shrink-0">
                 <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
                   <input
                     type="checkbox"
@@ -1250,7 +1261,8 @@ export default function AdminDashboardPage() {
                     onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
                     className="accent-[#541827] w-4 h-4"
                   />
-                  <span>Publish immediately on Storefront</span>
+                  <span className="hidden sm:inline">Publish immediately on Storefront</span>
+                  <span className="sm:hidden">Publish</span>
                 </label>
 
                 <div className="flex items-center gap-2">

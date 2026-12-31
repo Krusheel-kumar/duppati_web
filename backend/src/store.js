@@ -261,20 +261,8 @@ function mapOrderRow(row) {
 
 // ---------- Products ----------
 async function ensureCatalogJson() {
-  const existing = await readJson(CATALOG_FILE, null);
-  if (existing && existing.length > 0) return existing;
-
-  const seed = await readJson(SEED_FILE, []);
-  const now = new Date().toISOString();
-  const seeded = seed.map((p) => ({
-    ...p,
-    isActive: p.isActive ?? true,
-    stockQty: p.stockQty ?? 18,
-    createdAt: p.createdAt || now,
-    updatedAt: p.updatedAt || now,
-  }));
-  await writeJson(CATALOG_FILE, seeded);
-  return seeded;
+  const existing = await readJson(CATALOG_FILE, []);
+  return Array.isArray(existing) ? existing : [];
 }
 
 export async function listProducts(includeInactive = false) {

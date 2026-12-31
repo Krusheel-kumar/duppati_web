@@ -129,59 +129,8 @@ export async function ensureDbReady() {
     }
   }
 
-  // Seed products once if table is empty
-  const { rows } = await pool.query("SELECT COUNT(*)::int AS cnt FROM products");
-  if (rows[0].cnt === 0) {
-    try {
-      const raw = await fs.readFile(SEED_FILE, "utf-8");
-      const seed = JSON.parse(raw);
-      for (const p of seed) {
-        await pool.query(
-          `INSERT INTO products (
-            id, store_category, name, tagline, department, department_label,
-            subcategory, category, category_label, price, original_price,
-            discount_percent, rating, reviews_count, craft, fabric, dimensions,
-            in_stock, is_active, stock_qty, badge, image_position,
-            images, colors, sizes, description, details
-          ) VALUES (
-            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,
-            $18,$19,$20,$21,$22,$23::jsonb,$24::jsonb,$25::jsonb,$26,$27::jsonb
-          ) ON CONFLICT (id) DO NOTHING`,
-          [
-            p.id,
-            p.storeCategory,
-            p.name,
-            p.tagline || "",
-            p.department || "bed_sanctuary",
-            p.departmentLabel || p.categoryLabel || "",
-            p.subcategory || p.categoryLabel || "",
-            p.category || p.storeCategory,
-            p.categoryLabel || "",
-            p.price,
-            p.originalPrice,
-            p.discountPercent || 0,
-            p.rating || 4.9,
-            p.reviewsCount || 1,
-            p.craft || "",
-            p.fabric || "",
-            p.dimensions || "Standard",
-            p.inStock ?? true,
-            p.isActive ?? true,
-            p.stockQty ?? 18,
-            p.badge || null,
-            p.imagePosition || null,
-            JSON.stringify(p.images || []),
-            JSON.stringify(p.colors || []),
-            JSON.stringify(p.sizes || ["Standard"]),
-            p.description || "",
-            JSON.stringify(p.details || []),
-          ]
-        );
-      }
-    } catch (err) {
-      console.error("Product seed warning:", err);
-    }
-  }
+  // Remove any previously auto-seeded demo items (st-*) so only real admin-created products remain
+  await pool.query("DELETE FROM products WHERE id LIKE 'st-%'");
 
   initialized = true;
 }

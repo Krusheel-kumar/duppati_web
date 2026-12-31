@@ -21,7 +21,7 @@ const FALLBACK_CATEGORIES: StoreCategoryRecord[] = STORE_CATEGORY_TABS.filter(
 }));
 
 export function useStoreCatalog() {
-  const [products, setProducts] = useState<StoreProduct[]>(STORE_PRODUCTS);
+  const [products, setProducts] = useState<StoreProduct[]>([]);
   const [categories, setCategories] = useState<StoreCategoryRecord[]>(FALLBACK_CATEGORIES);
   const [isLoaded, setIsLoaded] = useState(false);
 
