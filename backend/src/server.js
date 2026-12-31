@@ -74,6 +74,14 @@ function rateLimit({ windowMs, max, keyPrefix }) {
 
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, keyPrefix: "auth" });
 const otpLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 15, keyPrefix: "otp" });
+const adminLoginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 8, keyPrefix: "admin-login" });
+
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
 
 app.use(
   cors({
@@ -129,10 +137,20 @@ async function getSessionCustomer(req) {
   return getCustomerById(customerId);
 }
 
+function safeEqualStrings(a, b) {
+  const hashA = crypto.createHash("sha256").update(String(a)).digest();
+  const hashB = crypto.createHash("sha256").update(String(b)).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
 function isAdmin(req) {
   const token = req.cookies?.[ADMIN_COOKIE] || getBearer(req);
   const payload = verifyToken(token, ADMIN_SECRET);
-  return Boolean(payload && payload.startsWith("admin:"));
+  if (!payload || !payload.startsWith("admin:")) return false;
+  const parts = payload.split(":");
+  const exp = Number(parts[parts.length - 1]);
+  if (!Number.isFinite(exp) || Date.now() > exp) return false;
+  return true;
 }
 
 function requireAdmin(req, res, next) {
@@ -525,19 +543,25 @@ app.get("/api/admin/auth", (req, res) => {
   res.json({ authenticated: isAdmin(req) });
 });
 
-app.post("/api/admin/auth", authLimiter, (req, res) => {
+app.post("/api/admin/auth", adminLoginLimiter, (req, res) => {
   const { email, password } = req.body || {};
   if (!email || !password) {
     return res.status(400).json({ error: "Email and password are required." });
   }
-  const ok =
-    String(email).trim().toLowerCase() === ADMIN_EMAIL.toLowerCase() &&
-    password === ADMIN_PASSWORD;
-  if (!ok) return res.status(401).json({ error: "Invalid admin email or password." });
+  const emailOk = safeEqualStrings(
+    String(email).trim().toLowerCase(),
+    ADMIN_EMAIL.toLowerCase()
+  );
+  const passOk = safeEqualStrings(String(password), ADMIN_PASSWORD);
+  if (!emailOk || !passOk) {
+    return res.status(401).json({ error: "Invalid admin email or password." });
+  }
 
-  const token = signToken(`admin:${ADMIN_EMAIL}`, ADMIN_SECRET);
-  res.cookie(ADMIN_COOKIE, token, cookieOptions(1000 * 60 * 60 * 24 * 7));
-  return res.json({ ok: true, token });
+  const twelveHoursMs = 1000 * 60 * 60 * 12;
+  const exp = Date.now() + twelveHoursMs;
+  const token = signToken(`admin:${ADMIN_EMAIL}:${exp}`, ADMIN_SECRET);
+  res.cookie(ADMIN_COOKIE, token, cookieOptions(twelveHoursMs));
+  return res.json({ ok: true, token, expiresAt: exp });
 });
 
 app.delete("/api/admin/auth", (_req, res) => {
