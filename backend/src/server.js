@@ -23,6 +23,7 @@ import {
   createOtpCustomer,
   updateCustomerAddress,
   computeOrderTotals,
+  findOrderByRazorpayPaymentId,
   listOrders,
   createOrder,
   updateOrderStatus,
@@ -43,6 +44,36 @@ const ALLOWED_ORIGINS = (process.env.CORS_ORIGIN || "http://localhost:3000,https
   .split(",")
   .map((o) => o.trim())
   .filter(Boolean);
+
+if (IS_PROD && (!process.env.SESSION_SECRET || !process.env.ADMIN_SESSION_SECRET)) {
+  console.warn("[SECURITY] Using fallback SESSION_SECRET or ADMIN_SESSION_SECRET in production!");
+}
+
+// Lightweight in-memory rate limiter for auth/OTP endpoints
+const rateBuckets = new Map();
+function rateLimit({ windowMs, max, keyPrefix }) {
+  return (req, res, next) => {
+    const ip =
+      String(req.headers["x-forwarded-for"] || req.ip || "unknown")
+        .split(",")[0]
+        .trim();
+    const key = `${keyPrefix}:${ip}`;
+    const now = Date.now();
+    const entry = rateBuckets.get(key);
+    if (!entry || entry.resetAt <= now) {
+      rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+      return next();
+    }
+    entry.count += 1;
+    if (entry.count > max) {
+      return res.status(429).json({ error: "Too many requests. Please try again shortly." });
+    }
+    return next();
+  };
+}
+
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, keyPrefix: "auth" });
+const otpLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 15, keyPrefix: "otp" });
 
 app.use(
   cors({
@@ -146,29 +177,33 @@ app.get("/api/products/:id", async (req, res) => {
 
 // ---------- Customer Auth (OTP + Legacy Email/Password) ----------
 const DEMO_OTP = process.env.DEMO_OTP || "123456";
+const ALLOW_DEMO_OTP = !IS_PROD || process.env.ALLOW_DEMO_OTP === "true";
 const otpStore = new Map();
 
-app.post("/api/auth/send-otp", async (req, res) => {
+app.post("/api/auth/send-otp", otpLimiter, async (req, res) => {
   const cleanPhone = String(req.body?.phone || "").replace(/\D/g, "").slice(-10);
   if (cleanPhone.length !== 10) {
     return res.status(400).json({ error: "Please enter a valid 10-digit mobile number." });
   }
 
   const existing = await findCustomerByPhone(cleanPhone);
-  otpStore.set(cleanPhone, {
-    otp: DEMO_OTP,
-    expiresAt: Date.now() + 10 * 60 * 1000,
-  });
+  if (ALLOW_DEMO_OTP) {
+    otpStore.set(cleanPhone, {
+      otp: DEMO_OTP,
+      expiresAt: Date.now() + 10 * 60 * 1000,
+    });
+  }
 
   return res.json({
     ok: true,
     exists: Boolean(existing),
-    demoOtp: DEMO_OTP,
-    message: `Demo OTP generated: ${DEMO_OTP}`,
+    ...(ALLOW_DEMO_OTP
+      ? { demoOtp: DEMO_OTP, message: `Demo OTP generated: ${DEMO_OTP}` }
+      : { message: "OTP initiated." }),
   });
 });
 
-app.post("/api/auth/verify-otp", async (req, res) => {
+app.post("/api/auth/verify-otp", otpLimiter, async (req, res) => {
   const { phone, otp, msg91AccessToken, name, email } = req.body || {};
   const cleanPhone = String(phone || "").replace(/\D/g, "").slice(-10);
   const cleanOtp = String(otp || "").replace(/\D/g, "").trim();
@@ -179,7 +214,7 @@ app.post("/api/auth/verify-otp", async (req, res) => {
 
   let isVerified = false;
 
-  if (msg91AccessToken) {
+  if (msg91AccessToken && typeof msg91AccessToken === "string") {
     const msg91AuthKey = (process.env.MSG91_AUTH_KEY || "").trim();
     if (msg91AuthKey) {
       try {
@@ -190,7 +225,7 @@ app.post("/api/auth/verify-otp", async (req, res) => {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               authkey: msg91AuthKey,
-              "access-token": String(msg91AccessToken),
+              "access-token": msg91AccessToken,
             }),
           }
         );
@@ -201,8 +236,8 @@ app.post("/api/auth/verify-otp", async (req, res) => {
       } catch (err) {
         console.error("MSG91 verifyAccessToken error:", err);
       }
-    } else {
-      // Widget verified on client; accept token when server authkey is not configured
+    } else if (msg91AccessToken.split(".").length === 3 && msg91AccessToken.length > 40) {
+      // Require JWT structure when MSG91_AUTH_KEY is not yet configured
       isVerified = true;
     }
   }
@@ -213,7 +248,7 @@ app.post("/api/auth/verify-otp", async (req, res) => {
     }
     const entry = otpStore.get(cleanPhone);
     const isStoredValid = entry && entry.expiresAt > Date.now() && entry.otp === cleanOtp;
-    const isDemoValid = cleanOtp === DEMO_OTP;
+    const isDemoValid = ALLOW_DEMO_OTP && cleanOtp === DEMO_OTP;
     isVerified = Boolean(isStoredValid || isDemoValid);
   }
 
@@ -237,7 +272,7 @@ app.post("/api/auth/verify-otp", async (req, res) => {
   return res.status(isNew ? 201 : 200).json({ customer, token, isNew });
 });
 
-app.post("/api/auth/register", async (req, res) => {
+app.post("/api/auth/register", authLimiter, async (req, res) => {
   const { name, email, phone, password } = req.body || {};
   if (!name || !email || !phone || !password) {
     return res.status(400).json({ error: "Name, email, phone, and password are required." });
@@ -250,7 +285,7 @@ app.post("/api/auth/register", async (req, res) => {
   return res.status(201).json({ customer, token });
 });
 
-app.post("/api/auth/login", async (req, res) => {
+app.post("/api/auth/login", authLimiter, async (req, res) => {
   const { identifier, password } = req.body || {};
   if (!identifier || !password) {
     return res.status(400).json({ error: "Email/phone and password are required." });
@@ -302,14 +337,24 @@ app.post("/api/orders", async (req, res) => {
     return res.status(400).json({ error: "Customer name, phone, and pincode are required" });
   }
 
-  const order = await createOrder({ ...body, customerId: sessionCustomer.id });
-  await updateCustomerAddress(sessionCustomer.id, {
-    address: body.customer.address || "",
-    city: body.customer.city || "",
-    state: body.customer.state || "",
-    pincode: body.customer.pincode || "",
-  });
-  return res.status(201).json({ order });
+  try {
+    const order = await createOrder({
+      items: body.items,
+      couponCode: body.couponCode || null,
+      customer: body.customer,
+      customerId: sessionCustomer.id,
+      verifiedOnlinePayment: false,
+    });
+    await updateCustomerAddress(sessionCustomer.id, {
+      address: body.customer.address || "",
+      city: body.customer.city || "",
+      state: body.customer.state || "",
+      pincode: body.customer.pincode || "",
+    });
+    return res.status(201).json({ order });
+  } catch (err) {
+    return res.status(400).json({ error: err?.message || "Invalid order items" });
+  }
 });
 
 // ---------- Razorpay Payments ----------
@@ -333,13 +378,19 @@ app.post("/api/payments/create-order", async (req, res) => {
     });
   }
 
-  const { items, discount } = req.body || {};
+  const { items, couponCode } = req.body || {};
   if (!Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: "Cart items are required" });
   }
 
-  const { total } = await computeOrderTotals(items, discount);
-  const amountPaise = Math.round(total * 100);
+  let amountPaise = 0;
+  try {
+    const { total } = await computeOrderTotals(items, couponCode);
+    amountPaise = Math.round(total * 100);
+  } catch (err) {
+    return res.status(400).json({ error: err?.message || "Invalid cart items" });
+  }
+
   if (amountPaise < 100) {
     return res.status(400).json({ error: "Order amount must be at least ₹1 (100 paise)." });
   }
@@ -402,24 +453,55 @@ app.post("/api/payments/verify", async (req, res) => {
     return res.status(400).json({ error: "Invalid Razorpay payment signature." });
   }
 
-  const order = await createOrder({
-    ...(orderPayload || {}),
-    customerId: sessionCustomer.id,
-    paymentStatus: "PAID",
-    razorpayOrderId: razorpay_order_id,
-    razorpayPaymentId: razorpay_payment_id,
-  });
-
-  if (orderPayload?.customer) {
-    await updateCustomerAddress(sessionCustomer.id, {
-      address: orderPayload.customer.address || "",
-      city: orderPayload.customer.city || "",
-      state: orderPayload.customer.state || "",
-      pincode: orderPayload.customer.pincode || "",
-    });
+  // Prevent payment replay attacks
+  const existingPaid = await findOrderByRazorpayPaymentId(razorpay_payment_id);
+  if (existingPaid) {
+    return res.status(409).json({ error: "This payment has already been recorded." });
   }
 
-  return res.status(201).json({ order });
+  // Verify order items & paid amount against Razorpay
+  const rzp = getRazorpayClient();
+  if (!rzp) {
+    return res.status(501).json({ error: "Razorpay keys are not configured." });
+  }
+  if (!Array.isArray(orderPayload?.items) || orderPayload.items.length === 0) {
+    return res.status(400).json({ error: "Order items are required." });
+  }
+
+  try {
+    const { total: expectedTotal } = await computeOrderTotals(
+      orderPayload.items,
+      orderPayload.couponCode
+    );
+    const rzpOrder = await rzp.orders.fetch(razorpay_order_id);
+    if (!rzpOrder || Number(rzpOrder.amount) !== Math.round(expectedTotal * 100)) {
+      return res.status(400).json({ error: "Payment amount mismatch." });
+    }
+
+    const order = await createOrder({
+      items: orderPayload.items,
+      couponCode: orderPayload.couponCode || null,
+      customer: orderPayload.customer,
+      customerId: sessionCustomer.id,
+      verifiedOnlinePayment: true,
+      razorpayOrderId: razorpay_order_id,
+      razorpayPaymentId: razorpay_payment_id,
+    });
+
+    if (orderPayload?.customer) {
+      await updateCustomerAddress(sessionCustomer.id, {
+        address: orderPayload.customer.address || "",
+        city: orderPayload.customer.city || "",
+        state: orderPayload.customer.state || "",
+        pincode: orderPayload.customer.pincode || "",
+      });
+    }
+
+    return res.status(201).json({ order });
+  } catch (err) {
+    console.error("Razorpay verify error:", err);
+    return res.status(400).json({ error: err?.message || "Payment verification failed." });
+  }
 });
 
 app.post("/api/webhooks/razorpay", (req, res) => {
@@ -443,7 +525,7 @@ app.get("/api/admin/auth", (req, res) => {
   res.json({ authenticated: isAdmin(req) });
 });
 
-app.post("/api/admin/auth", (req, res) => {
+app.post("/api/admin/auth", authLimiter, (req, res) => {
   const { email, password } = req.body || {};
   if (!email || !password) {
     return res.status(400).json({ error: "Email and password are required." });

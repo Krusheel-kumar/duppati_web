@@ -520,32 +520,64 @@ export async function updateCustomerAddress(customerId, addr) {
 }
 
 // ---------- Orders & Totals ----------
-export async function computeOrderTotals(items, discountInput = 0) {
+export function computeCouponDiscount(subtotal, couponCode) {
+  const code = String(couponCode || "").trim().toUpperCase();
+  if (!code) return { discount: 0, appliedCode: null };
+  if (code === "DUPPAT10" || code === "RAJASTHAN10") {
+    return { discount: Math.round(subtotal * 0.1), appliedCode: code };
+  }
+  if (code === "WELCOME500") {
+    return {
+      discount: subtotal > 1500 ? 500 : Math.round(subtotal * 0.15),
+      appliedCode: code,
+    };
+  }
+  return { discount: 0, appliedCode: null };
+}
+
+export async function computeOrderTotals(items, couponCode = null) {
   const catalog = await listProducts(true);
   let subtotal = 0;
   const verifiedItems = [];
 
   for (const item of items) {
-    const match = catalog.find((p) => p.id === item.productId);
-    const unitPrice = match ? match.price : Math.max(1, Number(item.unitPrice) || 0);
-    const qty = Math.max(1, Math.round(Number(item.quantity) || 1));
+    const match = catalog.find((p) => p.id === item.productId && p.isActive !== false);
+    if (!match) {
+      throw new Error(`Invalid or unavailable product: ${String(item.productId || "unknown")}`);
+    }
+    const unitPrice = match.price;
+    const qty = Math.max(1, Math.min(50, Math.round(Number(item.quantity) || 1)));
     subtotal += unitPrice * qty;
 
     verifiedItems.push({
-      productId: item.productId,
-      name: match ? match.name : item.name,
-      image: match ? match.images[0] : item.image,
-      variant: item.variant || "Standard",
+      productId: match.id,
+      name: match.name,
+      image: match.images[0],
+      variant: String(item.variant || "Standard").slice(0, 80),
       quantity: qty,
       unitPrice,
     });
   }
 
-  const discount = Math.max(0, Math.round(Number(discountInput) || 0));
+  const { discount, appliedCode } = computeCouponDiscount(subtotal, couponCode);
   const shippingFee = subtotal >= 1999 ? 0 : 99;
   const total = Math.max(1, subtotal - discount + shippingFee);
 
-  return { subtotal, discount, shippingFee, total, verifiedItems };
+  return { subtotal, discount, shippingFee, total, verifiedItems, appliedCode };
+}
+
+export async function findOrderByRazorpayPaymentId(paymentId) {
+  if (!paymentId) return null;
+  if (hasDatabase) {
+    await ensureDbReady();
+    const { rows } = await pool.query(
+      "SELECT id FROM orders WHERE razorpay_payment_id = $1 LIMIT 1",
+      [paymentId]
+    );
+    return rows[0] || null;
+  }
+  const orders = await readJson(ORDERS_FILE, []);
+  return orders.find((o) => o.razorpayPaymentId === paymentId) || null;
 }
 
 export async function listOrders() {
@@ -561,10 +593,8 @@ export async function listOrders() {
 }
 
 export async function createOrder(input) {
-  const { subtotal, discount, shippingFee, total, verifiedItems } = await computeOrderTotals(
-    input.items,
-    input.discount
-  );
+  const { subtotal, discount, shippingFee, total, verifiedItems, appliedCode } =
+    await computeOrderTotals(input.items, input.couponCode);
 
   // Deduct stock on catalog items
   const catalog = await listProducts(true);
@@ -578,9 +608,9 @@ export async function createOrder(input) {
 
   const existing = await listOrders();
   const orderNumber = 100101 + existing.length;
-  const paymentMethod = String(input.paymentMethod || "UPI").toUpperCase();
-  const paymentStatus =
-    input.paymentStatus || (paymentMethod === "COD" ? "COD_PENDING" : "PAID");
+  const isVerifiedOnline = input.verifiedOnlinePayment === true;
+  const paymentMethod = isVerifiedOnline ? "ONLINE" : "COD";
+  const paymentStatus = isVerifiedOnline ? "PAID" : "COD_PENDING";
 
   const now = new Date().toISOString();
   const order = {
@@ -589,13 +619,13 @@ export async function createOrder(input) {
     status: "NEW",
     paymentMethod,
     paymentStatus,
-    razorpayOrderId: input.razorpayOrderId || undefined,
-    razorpayPaymentId: input.razorpayPaymentId || undefined,
+    razorpayOrderId: isVerifiedOnline ? input.razorpayOrderId || undefined : undefined,
+    razorpayPaymentId: isVerifiedOnline ? input.razorpayPaymentId || undefined : undefined,
     subtotal,
     discount,
     shippingFee,
     total,
-    couponCode: input.couponCode || null,
+    couponCode: appliedCode,
     customer: input.customer,
     items: verifiedItems,
     createdAt: now,

@@ -40,6 +40,7 @@ export default function RazorpayModal() {
     subtotal,
     discount,
     shippingFee,
+    appliedCoupon,
     setOrderSuccess,
   } = useCart();
   const { customer } = useAuth();
@@ -103,6 +104,7 @@ export default function RazorpayModal() {
       discount,
       shippingFee,
       total,
+      couponCode: appliedCoupon,
       customer: formData,
       items: cart.map((item) => ({
         productId: item.product.id,
@@ -159,7 +161,7 @@ export default function RazorpayModal() {
       const createRes = await apiFetch("/api/payments/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: orderPayload.items, discount }),
+        body: JSON.stringify({ items: orderPayload.items, couponCode: appliedCoupon }),
       });
       const createData = (await createRes.json()) as {
         razorpayOrderId?: string;

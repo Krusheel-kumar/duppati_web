@@ -46,7 +46,10 @@ export async function POST(req: NextRequest) {
     }
 
     const order = await createOrder({
-      ...body,
+      items: body.items,
+      couponCode: body.couponCode || null,
+      customer: body.customer,
+      paymentMethod: "COD",
       customerId: sessionCustomer.id,
     });
 
